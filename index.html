@@ -276,7 +276,7 @@
     // the header browsers need. Served from Netlify, the page uses its own; on GitHub Pages it
     // uses PROXY. The direct addresses are last, in case a feed opens up to browsers.
 
-    const PROXY = '';
+    const PROXY = 'https://glistening-kashata-90181e.netlify.app/feed';
     const FEEDS = [
         location.hostname.endsWith('netlify.app') && { name: 'pass-through', url: (lat, lon, nm) => `feed?lat=${lat}&lon=${lon}&nm=${nm}` },
         PROXY && { name: 'pass-through', url: (lat, lon, nm) => `${PROXY}?lat=${lat}&lon=${lon}&nm=${nm}` },
