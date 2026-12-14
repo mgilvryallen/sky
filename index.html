@@ -845,6 +845,21 @@
         requestAnimationFrame(frame);
     }
 
+    // Which feeds this browser can read, with #probe on the end of the address
+    if (location.hash.includes('probe')) {
+        const c = VALLEY;
+        const urls = {
+            opensky: `https://opensky-network.org/api/states/all?lamin=${c.lat - 0.6}&lomin=${c.lon - 0.8}&lamax=${c.lat + 0.6}&lomax=${c.lon + 0.8}`,
+            adsbone: `https://api.adsb.one/v2/point/${c.lat}/${c.lon}/40`,
+            adsblol: `https://api.adsb.lol/v2/point/${c.lat}/${c.lon}/40`,
+            adsbfi: `https://opendata.adsb.fi/api/v2/lat/${c.lat}/lon/${c.lon}/dist/40`
+        };
+        for (const [k, u] of Object.entries(urls)) {
+            fetch(u).then(r => r.text().then(t => { errors['probe ' + k] = r.status + ' ' + t.slice(0, 60); }))
+                .catch(e => { errors['probe ' + k] = String(e.message || e); });
+        }
+    }
+
     restore();
     resize();
     caption();
