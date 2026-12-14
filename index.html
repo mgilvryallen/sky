@@ -571,7 +571,9 @@
         const now = Date.now();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        ctx.lineCap = 'round';
+        // Butt ends, so the segments meet without darker beads where they overlap. The curves
+        // through midpoints keep each joint smooth.
+        ctx.lineCap = 'butt';
         ctx.lineJoin = 'round';
 
         // Fire last, so red sits on top
