@@ -194,7 +194,7 @@
         <h2>Screen</h2>
         <button id="screen-on" aria-pressed="false">Keep the screen on</button>
 
-        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds.</p>
+        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds.</p>
         <p class="small">Made by <a href="https://mgilvryallen.com" target="_blank" rel="noopener">M'Gilvry Allen</a>.</p>
 
         <button id="close">Close</button>
@@ -229,9 +229,9 @@
         { name: 'Medford', lat: 42.3265, lon: -122.8756 },
         { name: 'Ashland', lat: 42.1946, lon: -122.7095 },
         { name: 'Talent', lat: 42.2457, lon: -122.7887, small: true },
-        { name: 'Phoenix', lat: 42.2754, lon: -122.8181, small: true },
-        { name: 'Jacksonville', lat: 42.3135, lon: -122.9670, small: true },
-        { name: 'Central Point', lat: 42.3760, lon: -122.9164, small: true },
+        { near: true, name: 'Phoenix', lat: 42.2754, lon: -122.8181, small: true },
+        { near: true, name: 'Jacksonville', lat: 42.3135, lon: -122.9670, small: true },
+        { near: true, name: 'Central Point', lat: 42.3760, lon: -122.9164, small: true },
         { name: 'Eagle Point', lat: 42.4726, lon: -122.8028, small: true },
         { name: 'Grants Pass', lat: 42.4390, lon: -123.3284 },
         { name: 'Cave Junction', lat: 42.1629, lon: -123.6481, small: true },
@@ -244,7 +244,7 @@
         { name: 'Mt. Ashland', lat: 42.0805, lon: -122.7175, peak: true },
         { name: 'Mt. Shasta', lat: 41.4092, lon: -122.1949, peak: true },
         { name: 'Crater Lake', lat: 42.9446, lon: -122.1090, lake: true },
-        { name: 'MFR', lat: 42.3742, lon: -122.8735, airport: true }
+        { near: true, name: 'MFR', lat: 42.3742, lon: -122.8735, airport: true }
     ];
 
     // ---- Firefighting aircraft ------------------------------------------------------------
@@ -271,14 +271,18 @@
     const isHeli = a => a.category === 'A7' || HELI.test(a.t || '');
 
     // ---- Aircraft data -------------------------------------------------------------------
-    // Free feeds with no key, all in the same readsb format. Each is tried in turn when the
-    // one before it fails. They ask for no more than one request a second; this asks every ten.
+    // Free feeds with no key, in the readsb format. They don't let a page on another site read
+    // them directly, so the page asks a small pass-through (netlify/functions/feed.mjs) that adds
+    // the header browsers need. Served from Netlify, the page uses its own; on GitHub Pages it
+    // uses PROXY. The direct addresses are last, in case a feed opens up to browsers.
 
+    const PROXY = '';
     const FEEDS = [
-        { name: 'airplanes.live', url: (lat, lon, nm) => `https://api.airplanes.live/v2/point/${lat}/${lon}/${nm}` },
-        { name: 'adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
-        { name: 'adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
-    ];
+        location.hostname.endsWith('netlify.app') && { name: 'pass-through', url: (lat, lon, nm) => `feed?lat=${lat}&lon=${lon}&nm=${nm}` },
+        PROXY && { name: 'pass-through', url: (lat, lon, nm) => `${PROXY}?lat=${lat}&lon=${lon}&nm=${nm}` },
+        { name: 'adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` },
+        { name: 'adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` }
+    ].filter(Boolean);
     const POLL_MS = 10000;
     const LIFE_MS = 20 * 60 * 1000;   // how long a trail takes to fade
     const LOST_MS = 90 * 1000;        // a plane not heard from in this long has left
@@ -488,12 +492,18 @@
         c.textBaseline = 'bottom';
         c.fillText('N', W / 2, H / 2 - R - 4);
 
-        // Places
+        // Places, skipping any whose name would run into one already written
         c.textBaseline = 'middle';
+        const taken = [];
         for (const pl of PLACES) {
             const [x, y] = project(pl.lat, pl.lon);
             if (x < 10 || x > W - 10 || y < 10 || y > H - 10) continue;
             if (pl.small && settings.rangeMi > 40) continue;
+            if (pl.near && settings.rangeMi > 15) continue;
+            c.font = `${pl.small || pl.airport ? 10 : 11}px 'Lumios Typewriter', Georgia, serif`;
+            const box = [x - 5, y - 8, x + 8 + c.measureText(pl.name).width, y + 8];
+            if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+            taken.push(box);
             if (Math.hypot(x - W / 2, y - H / 2) > R * 1.08) continue;
             c.fillStyle = 'rgba(107,93,79,0.42)';
             if (pl.peak) {
@@ -843,21 +853,6 @@
     function frame(t) {
         if (t - lastFrame > 48) { draw(); lastFrame = t; }
         requestAnimationFrame(frame);
-    }
-
-    // Which feeds this browser can read, with #probe on the end of the address
-    if (location.hash.includes('probe')) {
-        const c = VALLEY;
-        const urls = {
-            opensky: `https://opensky-network.org/api/states/all?lamin=${c.lat - 0.6}&lomin=${c.lon - 0.8}&lamax=${c.lat + 0.6}&lomax=${c.lon + 0.8}`,
-            adsbone: `https://api.adsb.one/v2/point/${c.lat}/${c.lon}/40`,
-            adsblol: `https://api.adsb.lol/v2/point/${c.lat}/${c.lon}/40`,
-            adsbfi: `https://opendata.adsb.fi/api/v2/lat/${c.lat}/lon/${c.lon}/dist/40`
-        };
-        for (const [k, u] of Object.entries(urls)) {
-            fetch(u).then(r => r.text().then(t => { errors['probe ' + k] = r.status + ' ' + t.slice(0, 60); }))
-                .catch(e => { errors['probe ' + k] = String(e.message || e); });
-        }
     }
 
     restore();

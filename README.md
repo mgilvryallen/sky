@@ -23,7 +23,9 @@ It needs a signal to show planes. It checks for new positions every ten seconds 
 
 ## Where the planes come from
 
-Planes broadcast their own position (ADS-B). Volunteers' receivers pick it up and share it free: this reads [airplanes.live](https://airplanes.live), falling back to [adsb.lol](https://adsb.lol) and then [adsb.fi](https://adsb.fi) if one doesn't answer. No account or key. These feeds are for non-commercial use. Some planes, mostly military and small private ones, don't broadcast or ask not to be shown.
+Planes broadcast their own position (ADS-B). Volunteers' receivers pick it up and share it free: this reads [adsb.fi](https://adsb.fi), falling back to [adsb.lol](https://adsb.lol). No account or key. These feeds are for non-commercial use. Some planes, mostly military and small private ones, don't broadcast or ask not to be shown.
+
+Neither feed lets a web page on another site read it directly, so the page goes through a small pass-through that adds the header browsers need: `netlify/functions/feed.mjs` (or the same thing for Cloudflare in `cloudflare-worker.js`). Its address goes in `PROXY` near the top of the script in `index.html`. Served from Netlify itself, the page finds it on its own.
 
 ## Make your own copy
 
