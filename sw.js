@@ -1,9 +1,10 @@
 // Offline support: the page from the network when it can, everything else from cache.
 // Bump CACHE when files are added or removed.
-const CACHE = 'sky-v1';
+const CACHE = 'sky-v2';
 const FILES = [
     './',
     'index.html',
+    'satellite.min.js',
     'manifest.webmanifest',
     'icons/icon.svg',
     'icons/icon-180.png',

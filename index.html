@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Sky</title>
-    <meta name="description" content="The planes over the Rogue Valley right now, drawn as slow ink trails on paper from their public transponder signals. Firefighting aircraft show in red. Tap a trail to see what it is, or switch to wherever you are.">
+    <meta name="description" content="The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails on paper from their public transponder signals, with the satellites passing overhead. Firefighting aircraft show in red. Tap a trail to see what it is.">
     <meta name="theme-color" content="#f7f3e9">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -62,7 +62,7 @@
             width: 100%;
             height: 100%;
             display: block;
-            touch-action: manipulation;
+            touch-action: none;
         }
 
         #caption {
@@ -82,6 +82,60 @@
         }
 
         #caption .fire { color: var(--vermilion); }
+
+        #home {
+            position: fixed;
+            right: calc(14px + env(safe-area-inset-right));
+            bottom: calc(14px + env(safe-area-inset-bottom));
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--light-tan);
+            background: rgba(255, 253, 247, 0.85);
+            color: var(--heading);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+        }
+
+        #home svg { width: 20px; height: 20px; }
+
+        #card {
+            position: fixed;
+            left: 0;
+            top: 0;
+            max-width: min(260px, calc(100% - 16px));
+            background: rgba(255, 253, 247, 0.95);
+            border: 1px solid rgba(74, 63, 47, 0.45);
+            border-radius: 7px;
+            padding: 7px 10px 8px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: var(--muted);
+            box-shadow: 0 4px 14px rgba(44, 36, 22, 0.1);
+        }
+
+        #card.fire { border-color: rgba(181, 67, 42, 0.6); }
+        #card.sat { border-color: rgba(65, 85, 122, 0.55); }
+        #card .title { color: var(--ink); font-size: 13px; }
+        #card .red { color: var(--vermilion); }
+        #card .blue { color: #41557a; }
+        #card .route { color: var(--heading); }
+        #card .faint { color: var(--light-tan); }
+
+        #card button {
+            margin-top: 6px;
+            font: inherit;
+            font-size: 12px;
+            color: var(--heading);
+            background: var(--parchment);
+            border: 1px solid var(--light-tan);
+            border-radius: 6px;
+            padding: 4px 10px;
+            cursor: pointer;
+        }
+
+        #card button[aria-pressed="true"] { background: var(--heading); border-color: var(--heading); color: var(--paper); }
 
         #sheet-backdrop {
             position: fixed;
@@ -126,7 +180,7 @@
 
         .choices { display: flex; flex-wrap: wrap; gap: 6px; }
 
-        .choices button, #close, #screen-on {
+        .choices button, #close, .toggle {
             font: inherit;
             font-size: 13px;
             color: var(--heading);
@@ -137,13 +191,49 @@
             cursor: pointer;
         }
 
-        .choices button[aria-pressed="true"], #screen-on[aria-pressed="true"] {
+        .choices button[aria-pressed="true"], .toggle[aria-pressed="true"] {
             background: var(--heading);
             border-color: var(--heading);
             color: var(--paper);
         }
 
         #where-note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+        #search {
+            display: block;
+            width: 100%;
+            margin-top: 8px;
+            font: inherit;
+            font-size: 16px;     /* any smaller and iPhones zoom in on it */
+            color: var(--ink);
+            background: var(--paper);
+            border: 1px solid var(--light-tan);
+            border-radius: 7px;
+            padding: 7px 10px;
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        #search:focus { outline: none; border-color: var(--tan); }
+        #search::placeholder { color: var(--light-tan); }
+
+        #results button {
+            display: block;
+            width: 100%;
+            text-align: left;
+            font: inherit;
+            font-size: 13px;
+            color: var(--heading);
+            background: none;
+            border: none;
+            border-bottom: 1px dotted var(--light-tan);
+            padding: 8px 2px;
+            cursor: pointer;
+        }
+
+        #results button span { color: var(--muted); }
 
         .key { display: grid; grid-template-columns: 46px 1fr; gap: 6px 10px; align-items: center; color: var(--muted); font-size: 13px; }
         .key svg { width: 46px; height: 16px; }
@@ -158,17 +248,22 @@
     <canvas id="paper" aria-hidden="true"></canvas>
     <canvas id="ink" aria-label="Planes overhead, drawn as ink trails"></canvas>
     <button id="caption" aria-label="Settings and key">&nbsp;</button>
+    <button id="home" aria-label="Back to the middle" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><path d="M10 1.5v4M10 14.5v4M1.5 10h4M14.5 10h4" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    <div id="card" hidden></div>
 
     <div id="sheet-backdrop" hidden></div>
     <div id="sheet" role="dialog" aria-label="Sky settings" hidden>
         <h1>Sky</h1>
-        <p>The planes over you right now, drawn as they fly. The trails dry and fade over twenty minutes.</p>
+        <p>The planes over you right now, drawn as they fly, and the satellites passing overhead. The trails dry and fade over twenty minutes.</p>
 
         <h2>Where</h2>
         <div class="choices" id="where">
             <button data-where="valley">Rogue Valley</button>
             <button data-where="here">Where I am</button>
+            <button data-where="place" id="place-choice" hidden></button>
         </div>
+        <input id="search" type="search" placeholder="Search for a town or place" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" aria-label="Search for a town or place">
+        <div id="results"></div>
         <p id="where-note" hidden></p>
 
         <h2>How far</h2>
@@ -188,18 +283,26 @@
             <span>A helicopter.</span>
             <svg viewBox="0 0 46 16"><path d="M2 12 Q20 2 40 8" fill="none" stroke="#b5432a" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/><rect x="36" y="4" width="8" height="8" rx="1" fill="#b5432a"/></svg>
             <span>Firefighting: air tankers, scoopers, Skycranes, and anything squawking 1255.</span>
+            <svg viewBox="0 0 46 16"><g fill="#41557a"><circle cx="4" cy="12" r="1" opacity="0.3"/><circle cx="11" cy="10.5" r="1" opacity="0.4"/><circle cx="18" cy="9.3" r="1" opacity="0.5"/><circle cx="25" cy="8.6" r="1" opacity="0.6"/><circle cx="32" cy="8.2" r="1" opacity="0.7"/></g><circle cx="40" cy="8" r="2.4" fill="none" stroke="#41557a" stroke-width="1.2"/></svg>
+            <span>A satellite. These sit where they are in your sky, not on the map: the middle is straight overhead and the ring is the horizon.</span>
+            <svg viewBox="0 0 46 16"><path d="M40 3.2 L41.2 6.8 L44.8 8 L41.2 9.2 L40 12.8 L38.8 9.2 L35.2 8 L38.8 6.8 Z" fill="#41557a"/></svg>
+            <span>A satellite in sunlight while it's dark where you are, so you might see it.</span>
         </div>
-        <p class="small">Tap the end of a trail to see what it is.</p>
+        <p class="small">Tap a trail to see what it is, and follow it if you like. Drag to look around, pinch to zoom, and tap the round button to come back.</p>
+
+        <h2>Satellites</h2>
+        <button id="sats-on" class="toggle" aria-pressed="true">Show satellites</button>
 
         <h2>Screen</h2>
-        <button id="screen-on" aria-pressed="false">Keep the screen on</button>
+        <button id="screen-on" class="toggle" aria-pressed="false">Keep the screen on</button>
 
-        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds.</p>
+        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds. Satellite orbits come from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, and places from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.</p>
         <p class="small">Made by <a href="https://mgilvryallen.com" target="_blank" rel="noopener">M'Gilvry Allen</a>.</p>
 
         <button id="close">Close</button>
     </div>
 
+    <script src="satellite.min.js"></script>
     <script>
     'use strict';
 
@@ -208,18 +311,23 @@
     // Talent, between Medford and Ashland
     const VALLEY = { lat: 42.2457, lon: -122.7887, name: 'Rogue Valley' };
     const MI_PER_NM = 1.15078;
+    const D2R = Math.PI / 180;
 
     const saved = JSON.parse(localStorage.getItem('sky-settings') || '{}');
     const settings = {
-        where: saved.where === 'here' ? 'here' : 'valley',
+        where: ['valley', 'here', 'place'].includes(saved.where) ? saved.where : 'valley',
         here: saved.here || null,            // last fix for "where I am": { lat, lon }
+        place: saved.place || null,          // a place picked by search: { name, lat, lon }
         rangeMi: [15, 40, 90].includes(saved.rangeMi) ? saved.rangeMi : 40,
+        sats: saved.sats !== false,
         screenOn: !!saved.screenOn
     };
     const saveSettings = () => localStorage.setItem('sky-settings', JSON.stringify(settings));
 
+    // Home: the place chosen in settings. The view can be dragged away from it.
     function center() {
         if (settings.where === 'here' && settings.here) return { lat: settings.here.lat, lon: settings.here.lon, name: 'Where you are' };
+        if (settings.where === 'place' && settings.place) return settings.place;
         return VALLEY;
     }
 
@@ -274,12 +382,13 @@
     // Free feeds with no key, in the readsb format. They don't let a page on another site read
     // them directly, so the page asks a small pass-through (netlify/functions/feed.mjs) that adds
     // the header browsers need. Served from Netlify, the page uses its own; on GitHub Pages it
-    // uses PROXY. The direct addresses are last, in case a feed opens up to browsers.
+    // uses NETLIFY. The direct addresses are last, in case a feed opens up to browsers.
 
-    const PROXY = 'https://glistening-kashata-90181e.netlify.app/feed';
+    const NETLIFY = 'https://glistening-kashata-90181e.netlify.app';
+    const ON_NETLIFY = location.hostname.endsWith('netlify.app');
+    const PASS = ON_NETLIFY ? '' : NETLIFY;      // where the pass-throughs live
     const FEEDS = [
-        location.hostname.endsWith('netlify.app') && { name: 'pass-through', url: (lat, lon, nm) => `feed?lat=${lat}&lon=${lon}&nm=${nm}` },
-        PROXY && { name: 'pass-through', url: (lat, lon, nm) => `${PROXY}?lat=${lat}&lon=${lon}&nm=${nm}` },
+        (ON_NETLIFY || NETLIFY) && { name: 'pass-through', url: (lat, lon, nm) => `${PASS}/feed?lat=${lat}&lon=${lon}&nm=${nm}` },
         { name: 'adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` },
         { name: 'adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` }
     ].filter(Boolean);
@@ -292,17 +401,20 @@
     let lastOk = 0;
     let failing = false;
     let planes = new Map();           // hex -> { hex, pts: [{lat, lon, t, alt}], info, lastSeen, fire, heli }
+    let asked = null;                 // where the last poll asked about: { lat, lon, mi }
 
     async function poll() {
         if (DEMO) { take(demo(), Date.now()); lastOk = Date.now(); caption(); return; }
-        const c = center();
-        const nm = Math.min(250, Math.ceil(settings.rangeMi / MI_PER_NM * 1.35));
+        const v = viewCenter();
+        const mi = viewRadiusMi();
+        const nm = Math.min(250, Math.max(5, Math.ceil(mi / MI_PER_NM * 1.1)));
+        asked = { lat: v.lat, lon: v.lon, mi };
         for (let tries = 0; tries < FEEDS.length; tries++) {
             const feed = FEEDS[(feedIndex + tries) % FEEDS.length];
             try {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 8000);
-                const res = await fetch(feed.url(c.lat.toFixed(4), c.lon.toFixed(4), nm), { signal: ctrl.signal, cache: 'no-store' });
+                const res = await fetch(feed.url(v.lat.toFixed(4), v.lon.toFixed(4), nm), { signal: ctrl.signal, cache: 'no-store' });
                 clearTimeout(timer);
                 if (!res.ok) throw new Error(res.status);
                 const data = await res.json();
@@ -345,8 +457,8 @@
         for (const a of demoPlanes) {
             const nm = a.gs * POLL_MS / 1000 / 3600;
             a.track = (a.track + a.turn + 360) % 360;
-            a.lat += nm * Math.cos(a.track * Math.PI / 180) / 60;
-            a.lon += nm * Math.sin(a.track * Math.PI / 180) / (60 * Math.cos(a.lat * Math.PI / 180));
+            a.lat += nm * Math.cos(a.track * D2R) / 60;
+            a.lon += nm * Math.sin(a.track * D2R) / (60 * Math.cos(a.lat * D2R));
         }
         return demoPlanes.map(a => ({ ...a, alt_baro: a.alt, seen_pos: 0.4 }));
     }
@@ -369,6 +481,7 @@
                 r: a.r || '',
                 t: a.t || '',
                 desc: a.desc || '',
+                ownOp: a.ownOp || '',
                 alt,
                 gs: a.gs,
                 track: a.track,
@@ -385,7 +498,7 @@
         const now = Date.now();
         for (const [hex, p] of planes) {
             p.pts = p.pts.filter(pt => now - pt.t < LIFE_MS);
-            if (!p.pts.length) planes.delete(hex);
+            if (!p.pts.length && hex !== follow) planes.delete(hex);
         }
     }
 
@@ -408,35 +521,96 @@
         } catch (e) { /* start fresh */ }
     }
 
-    // ---- Drawing --------------------------------------------------------------------------
+    // ---- More about a plane, when it's tapped ----------------------------------------------
+    // Owner from public aircraft registers and the flight's route, through netlify/functions/plane.mjs
+
+    const details = new Map();        // hex -> { state: 'loading' | 'done', aircraft, route }
+
+    async function lookUp(p) {
+        if (DEMO || details.has(p.hex)) return;
+        const d = { state: 'loading' };
+        details.set(p.hex, d);
+        const i = p.info || {};
+        const last = p.pts[p.pts.length - 1];
+        const callsign = /^[A-Z0-9]{2,8}$/i.test(i.flight) ? i.flight : '';
+        const hex = /^[0-9a-f]{6}$/i.test(p.hex) ? p.hex : '';
+        const q = new URLSearchParams({ hex, callsign, lat: last.lat.toFixed(3), lon: last.lon.toFixed(3) });
+        try {
+            const res = await fetch(`${PASS}/plane?${q}`);
+            if (!res.ok) throw new Error(res.status);
+            Object.assign(d, await res.json(), { state: 'done' });
+        } catch (e) {
+            d.state = 'failed';
+            errors.plane = String(e && (e.message || e));
+        }
+        if (picked && picked.id === p.hex) fillCard();
+    }
+
+    // Whether a route makes sense for a plane at this point: near the line between the two
+    // airports, and not past either end. The route lists match by flight number, which is
+    // sometimes reused or out of date, so a route that doesn't pass here isn't shown.
+    function routeFits(route, lat, lon) {
+        if (!route || !route.from || !route.to) return false;
+        if (route.plausible === true) return true;
+        const a = route.from, b = route.to;
+        if (![a.lat, a.lon, b.lat, b.lon].every(Number.isFinite)) return route.plausible !== false;
+        const R = 3959;
+        const dist = (la1, lo1, la2, lo2) => 2 * R * Math.asin(Math.sqrt(Math.sin((la2 - la1) * D2R / 2) ** 2 + Math.cos(la1 * D2R) * Math.cos(la2 * D2R) * Math.sin((lo2 - lo1) * D2R / 2) ** 2));
+        const ab = dist(a.lat, a.lon, b.lat, b.lon);
+        const ap = dist(a.lat, a.lon, lat, lon), pb = dist(lat, lon, b.lat, b.lon);
+        // the detour through here, beside the direct way
+        return ap + pb - ab < Math.max(60, ab * 0.15);
+    }
+
+    // ---- The view: home in the middle unless dragged, pinched or following a plane -----------
 
     const paperCanvas = document.getElementById('paper');
     const inkCanvas = document.getElementById('ink');
     const pctx = paperCanvas.getContext('2d');
     const ctx = inkCanvas.getContext('2d');
-    let W = 0, H = 0, DPR = 1, pxPerMi = 1;
+    const grain = document.createElement('canvas');
+    let W = 0, H = 0, DPR = 1;
+
+    let view = null;                  // { lat, lon } when moved away from home
+    let zoom = 1;                     // pinch zoom, on top of the chosen range
+    let follow = null;                // hex of a plane being followed
+    let paperDirty = true;
 
     const INK = [44, 36, 22];
     const RED = [181, 67, 42];
+    const BLUE = [65, 85, 122];
+
+    const baseScale = () => (Math.min(W, H) / 2) * 0.92 / settings.rangeMi;
+    const scale = () => baseScale() * zoom;                    // pixels per mile
+    const viewCenter = () => view || center();
+    const viewRadiusMi = () => Math.hypot(W, H) / 2 / scale();
 
     function project(lat, lon) {
-        const c = center();
-        const x = (lon - c.lon) * Math.cos(c.lat * Math.PI / 180) * 60 * MI_PER_NM;
-        const y = -(lat - c.lat) * 60 * MI_PER_NM;
-        return [W / 2 + x * pxPerMi, H / 2 + y * pxPerMi];
+        const v = viewCenter();
+        const k = scale();
+        const x = (lon - v.lon) * Math.cos(v.lat * D2R) * 60 * MI_PER_NM;
+        const y = -(lat - v.lat) * 60 * MI_PER_NM;
+        return [W / 2 + x * k, H / 2 + y * k];
+    }
+
+    function unproject(x, y) {
+        const v = viewCenter();
+        const k = scale();
+        const lat = v.lat - (y - H / 2) / k / (60 * MI_PER_NM);
+        const lon = v.lon + (x - W / 2) / k / (60 * MI_PER_NM * Math.cos(v.lat * D2R));
+        return { lat, lon };
     }
 
     function resize() {
         DPR = Math.min(window.devicePixelRatio || 1, 2);
         W = window.innerWidth;
         H = window.innerHeight;
-        for (const cv of [paperCanvas, inkCanvas]) {
+        for (const cv of [paperCanvas, inkCanvas, grain]) {
             cv.width = Math.round(W * DPR);
             cv.height = Math.round(H * DPR);
         }
-        // The range reaches the nearer edge of the screen, with a little margin
-        pxPerMi = (Math.min(W, H) / 2) * 0.92 / settings.rangeMi;
-        drawPaper();
+        drawGrain();
+        paperDirty = true;
     }
 
     // A seeded random, so the paper's grain stays put between frames and loads
@@ -447,13 +621,12 @@
         };
     }
 
-    function drawPaper() {
-        const c = pctx;
+    // The sheet itself, drawn once per size and kept
+    function drawGrain() {
+        const c = grain.getContext('2d');
         c.setTransform(DPR, 0, 0, DPR, 0, 0);
         c.fillStyle = '#f7f3e9';
         c.fillRect(0, 0, W, H);
-
-        // Fibres and grain
         const r = rng(7);
         c.lineCap = 'round';
         for (let i = 0; i < (W * H) / 260; i++) {
@@ -476,35 +649,68 @@
         g.addColorStop(1, 'rgba(201,189,165,0.28)');
         c.fillStyle = g;
         c.fillRect(0, 0, W, H);
+    }
 
-        // The edge of the range, as a faint ring, and north
-        const R = settings.rangeMi * pxPerMi;
+    // The sheet, then the range ring and the places, which move with the view
+    function drawPaper() {
+        paperDirty = false;
+        const c = pctx;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.drawImage(grain, 0, 0);
+        c.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        // The edge of the range around home, as a faint ring, and north
+        const home = center();
+        const [hx, hy] = project(home.lat, home.lon);
+        const R = settings.rangeMi * scale();
         c.strokeStyle = 'rgba(139,119,89,0.22)';
         c.lineWidth = 0.8;
         c.setLineDash([1.5, 5]);
         c.beginPath();
-        c.arc(W / 2, H / 2, R, 0, Math.PI * 2);
+        c.arc(hx, hy, R, 0, Math.PI * 2);
         c.stroke();
         c.setLineDash([]);
         c.fillStyle = 'rgba(107,93,79,0.45)';
         c.font = "11px 'Lumios Typewriter', Georgia, serif";
         c.textAlign = 'center';
         c.textBaseline = 'bottom';
-        c.fillText('N', W / 2, H / 2 - R - 4);
+        c.fillText('N', hx, hy - R - 4);
+
+        // How many miles the screen shows, to thin out the small places when zoomed out
+        const shownMi = Math.min(W, H) / 2 / scale() / 0.92;
+        const taken = [];
+        const fits = box => !taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+
+        // Home, as a small seal, with its name if it was picked by search
+        if (settings.where !== 'valley') {
+            c.fillStyle = 'rgba(181,67,42,0.75)';
+            c.beginPath();
+            c.arc(hx, hy, 3, 0, Math.PI * 2);
+            c.fill();
+            if (settings.where === 'place') {
+                c.font = "11px 'Lumios Typewriter', Georgia, serif";
+                c.textAlign = 'left';
+                c.textBaseline = 'middle';
+                c.fillStyle = 'rgba(181,67,42,0.7)';
+                c.fillText(home.name, hx + 7, hy + 0.5);
+                taken.push([hx - 5, hy - 8, hx + 9 + c.measureText(home.name).width, hy + 8]);
+            } else {
+                taken.push([hx - 5, hy - 5, hx + 5, hy + 5]);
+            }
+        }
 
         // Places, skipping any whose name would run into one already written
         c.textBaseline = 'middle';
-        const taken = [];
         for (const pl of PLACES) {
+            if (settings.where === 'place' && pl.name === home.name) continue;
             const [x, y] = project(pl.lat, pl.lon);
             if (x < 10 || x > W - 10 || y < 10 || y > H - 10) continue;
-            if (pl.small && settings.rangeMi > 40) continue;
-            if (pl.near && settings.rangeMi > 15) continue;
+            if (pl.small && shownMi > 45) continue;
+            if (pl.near && shownMi > 20) continue;
             c.font = `${pl.small || pl.airport ? 10 : 11}px 'Lumios Typewriter', Georgia, serif`;
             const box = [x - 5, y - 8, x + 8 + c.measureText(pl.name).width, y + 8];
-            if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+            if (!fits(box)) continue;
             taken.push(box);
-            if (Math.hypot(x - W / 2, y - H / 2) > R * 1.08) continue;
             c.fillStyle = 'rgba(107,93,79,0.42)';
             if (pl.peak) {
                 c.beginPath();
@@ -530,17 +736,8 @@
                 c.fill();
             }
             c.fillStyle = 'rgba(107,93,79,0.5)';
-            c.font = `${pl.small || pl.airport ? 10 : 11}px 'Lumios Typewriter', Georgia, serif`;
             c.textAlign = 'left';
             c.fillText(pl.name, x + 6, y + 0.5);
-        }
-
-        // You, as a small seal
-        if (settings.where === 'here' && settings.here) {
-            c.fillStyle = 'rgba(181,67,42,0.75)';
-            c.beginPath();
-            c.arc(W / 2, H / 2, 3, 0, Math.PI * 2);
-            c.fill();
         }
     }
 
@@ -556,19 +753,172 @@
     function headOf(p, now) {
         const last = p.pts[p.pts.length - 1];
         const info = p.info || {};
-        if (now - p.lastSeen > LOST_MS || typeof info.gs !== 'number' || typeof info.track !== 'number') return null;
+        if (!last || now - p.lastSeen > LOST_MS || typeof info.gs !== 'number' || typeof info.track !== 'number') return null;
         const dt = clamp((now - last.t) / 1000, 0, 40);
         const nmMoved = info.gs * dt / 3600;
-        const tr = info.track * Math.PI / 180;
+        const tr = info.track * D2R;
         const dLat = nmMoved * Math.cos(tr) / 60;
-        const dLon = nmMoved * Math.sin(tr) / (60 * Math.cos(last.lat * Math.PI / 180));
+        const dLon = nmMoved * Math.sin(tr) / (60 * Math.cos(last.lat * D2R));
         return { lat: last.lat + dLat, lon: last.lon + dLon, t: now, alt: last.alt };
     }
 
-    let picked = null;     // { hex, until }
+    // ---- Satellites --------------------------------------------------------------------------
+    // The brighter satellites, from CelesTrak's "visual" list, worked out in the page with
+    // satellite.js. They're drawn as a sky chart around home: the middle is straight up and the
+    // range ring is the horizon, with north up and east to the right like the map.
+
+    const SAT_MIN_EL = 8;             // degrees; lower than this is lost in the haze
+    const SAT_STEP_S = 15;            // a dot every 15 seconds
+    const SAT_TRAIL = 16;             // four minutes of dots
+    const SATS_FROM = [
+        (ON_NETLIFY || NETLIFY) && `${PASS}/sats`,
+        'https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle'
+    ].filter(Boolean);
+    const HAS_SGP4 = typeof satellite !== 'undefined';
+    let sats = [];                    // { name, rec }
+    let satView = [];                 // those above the horizon now: { sat, dots: [{az, el}], ... }
+    let darkHere = false;
+
+    async function loadSats() {
+        if (!HAS_SGP4) return;
+        let cached = null;
+        try { cached = JSON.parse(localStorage.getItem('sky-sats') || 'null'); } catch (e) { /* none */ }
+        if (cached && cached.text) parseSats(cached.text);
+        if (cached && Date.now() - cached.saved < 12 * 3600 * 1000) return;
+        for (const url of SATS_FROM) {
+            try {
+                const res = await fetch(url);
+                const text = await res.text();
+                if (!res.ok || !/^1 \d/m.test(text)) throw new Error(res.status);
+                parseSats(text);
+                localStorage.setItem('sky-sats', JSON.stringify({ saved: Date.now(), text }));
+                updateSats();
+                return;
+            } catch (e) {
+                errors.sats = String(e && (e.message || e));
+            }
+        }
+    }
+
+    function parseSats(text) {
+        const lines = text.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
+        const out = [];
+        for (let i = 0; i + 2 < lines.length; i++) {
+            if (lines[i + 1].startsWith('1 ') && lines[i + 2].startsWith('2 ')) {
+                try {
+                    const rec = satellite.twoline2satrec(lines[i + 1], lines[i + 2]);
+                    if (!rec.error) out.push({ name: lines[i].trim(), rec, id: 's' + rec.satnum });
+                } catch (e) { /* skip a bad one */ }
+                i += 2;
+            }
+        }
+        if (out.length) sats = out;
+    }
+
+    function observer() {
+        const c = center();
+        return { latitude: c.lat * D2R, longitude: c.lon * D2R, height: 0.3 };
+    }
+
+    function lookAt(rec, date, gd) {
+        const pv = satellite.propagate(rec, date);
+        if (!pv || !pv.position || typeof pv.position !== 'object') return null;
+        const gmst = satellite.gstime(date);
+        const la = satellite.ecfToLookAngles(gd, satellite.eciToEcf(pv.position, gmst));
+        return { az: la.azimuth, el: la.elevation / D2R, eci: pv.position, gmst };
+    }
+
+    // Where the sun is, roughly (good to a fraction of a degree), in the same frame as the satellites
+    function sunEci(date) {
+        const n = date.getTime() / 86400000 + 2440587.5 - 2451545.0;
+        const L = (280.460 + 0.9856474 * n) * D2R;
+        const g = (357.528 + 0.9856003 * n) * D2R;
+        const lam = L + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;
+        const eps = (23.439 - 0.0000004 * n) * D2R;
+        const AU = 149597870.7;
+        return { x: AU * Math.cos(lam), y: AU * Math.cos(eps) * Math.sin(lam), z: AU * Math.sin(eps) * Math.sin(lam) };
+    }
+
+    // Out of Earth's shadow (treating the shadow as a cylinder, which is close enough)
+    function sunlit(r, sun) {
+        const sl = Math.hypot(sun.x, sun.y, sun.z);
+        const s = { x: sun.x / sl, y: sun.y / sl, z: sun.z / sl };
+        const dot = r.x * s.x + r.y * s.y + r.z * s.z;
+        if (dot > 0) return true;
+        return Math.hypot(r.x - dot * s.x, r.y - dot * s.y, r.z - dot * s.z) > 6371;
+    }
+
+    // Which satellites are up, and their dots; the heads move every frame in satHead
+    function updateSats() {
+        satView = [];
+        if (!settings.sats || !HAS_SGP4 || !sats.length) return;
+        const gd = observer();
+        const now = new Date();
+        const sun = sunEci(now);
+        const gmst = satellite.gstime(now);
+        darkHere = satellite.ecfToLookAngles(gd, satellite.eciToEcf(sun, gmst)).elevation / D2R < -6;
+        const step = SAT_STEP_S * 1000;
+        const base = Math.floor(now.getTime() / step) * step;
+        for (const sat of sats) {
+            const la = lookAt(sat.rec, now, gd);
+            if (!la || la.el < SAT_MIN_EL) continue;
+            const dots = [];
+            for (let k = SAT_TRAIL - 1; k >= 0; k--) {
+                const t = base - k * step;
+                const d = lookAt(sat.rec, new Date(t), gd);
+                if (d && d.el > 0) dots.push({ az: d.az, el: d.el, t });
+            }
+            satView.push({ sat, dots });
+        }
+    }
+
+    function satHead(s, gd, date, sun) {
+        const la = lookAt(s.sat.rec, date, gd);
+        if (!la) return null;
+        const geo = satellite.eciToGeodetic(la.eci, la.gmst);
+        return { az: la.az, el: la.el, heightKm: geo.height, lit: sunlit(la.eci, sun) };
+    }
+
+    // A point in the sky to the screen: the middle of the ring is straight up
+    function skyXY(az, el) {
+        const home = center();
+        const [hx, hy] = project(home.lat, home.lon);
+        const r = settings.rangeMi * scale() * (1 - el / 90);
+        return [hx + Math.sin(az) * r, hy - Math.cos(az) * r];
+    }
+
+    const SAT_NAMES = { 'ISS (ZARYA)': 'ISS', 'CSS (TIANHE)': 'Tiangong', 'HST': 'Hubble' };
+    const LABELLED = new Set(['ISS', 'Tiangong']);
+
+    function satName(n) {
+        if (SAT_NAMES[n]) return SAT_NAMES[n];
+        const rb = /\bR\/B\b/.test(n);
+        const base = n.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\bR\/B\b/, '').replace(/\s+/g, ' ').trim();
+        const nice = base.split(' ').map(w => /\d/.test(w) || w.length <= 3 ? w : w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
+        return rb ? `${nice} rocket stage` : nice;
+    }
+
+    function compass(az) {
+        return ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(((az / D2R) % 360 + 360) % 360 / 45) % 8];
+    }
+
+    // ---- Drawing ------------------------------------------------------------------------------
+
+    let picked = null;                // { kind: 'plane' | 'sat', id }
+    let satHeads = new Map();         // id -> { x, y, head } from the last frame, for taps and the card
 
     function draw() {
         const now = Date.now();
+        if (follow) {
+            const p = planes.get(follow);
+            const head = p && (headOf(p, now) || p.pts[p.pts.length - 1]);
+            if (head) {
+                view = { lat: head.lat, lon: head.lon };
+                paperDirty = true;
+            }
+        }
+        if (paperDirty) drawPaper();
+
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
         // Butt ends, so the segments meet without darker beads where they overlap. The curves
@@ -576,20 +926,25 @@
         ctx.lineCap = 'butt';
         ctx.lineJoin = 'round';
 
+        drawSats(now);
+
         // Fire last, so red sits on top
         const list = [...planes.values()].sort((a, b) => (a.fire - b.fire) || ((b.info?.alt || 0) - (a.info?.alt || 0)));
         for (const p of list) {
+            if (!p.pts.length) continue;
             const head = headOf(p, now);
             const pts = head ? [...p.pts, head] : p.pts;
             const col = p.fire ? RED : INK;
             const seed = parseInt(p.hex.slice(-4), 16) || 1;
             const scr = pts.map(pt => project(pt.lat, pt.lon));
+            p.scr = scr;
+            const lit = picked && picked.id === p.hex ? 1.25 : 1;
 
             // The trail, one segment at a time, fading and spreading as it dries
             for (let i = 1; i < pts.length; i++) {
                 const age = (now - pts[i - 1].t) / LIFE_MS;
                 if (age >= 1) continue;
-                const fade = Math.pow(1 - age, 1.6);
+                const fade = Math.min(1, Math.pow(1 - age, 1.6) * lit);
                 const b = brush(pts[i].alt);
                 const spread = 1 + age * 0.9;
                 const [x0, y0] = i > 1 ? mid(scr[i - 2], scr[i - 1]) : scr[i - 1];
@@ -635,6 +990,13 @@
                     ctx.arc(hx, hy, 1 + b.w * 0.6, 0, Math.PI * 2);
                     ctx.fill();
                 }
+                if (follow === p.hex) {
+                    ctx.strokeStyle = `rgba(${col},0.35)`;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(hx, hy, 11, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
             } else if (p.pts.length === 1) {
                 // A plane heard once and gone: a single dab
                 const age = (now - p.pts[0].t) / LIFE_MS;
@@ -646,7 +1008,55 @@
             }
         }
 
-        if (picked && now < picked.until && planes.has(picked.hex)) label(planes.get(picked.hex), now);
+        placeCard(now);
+    }
+
+    function drawSats(now) {
+        satHeads = new Map();
+        if (!settings.sats || !satView.length) return;
+        const gd = observer();
+        const date = new Date(now);
+        const sun = sunEci(date);
+        ctx.font = "10px 'Lumios Typewriter', Georgia, serif";
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (const s of satView) {
+            const head = satHead(s, gd, date, sun);
+            if (!head || head.el < 0) continue;
+            const seen = head.lit && darkHere;
+            const isPicked = picked && picked.id === s.sat.id;
+            // the dots, older ones paler
+            s.dots.forEach((d, k) => {
+                const [x, y] = skyXY(d.az, d.el);
+                ctx.fillStyle = `rgba(${BLUE},${(0.12 + 0.4 * (k + 1) / s.dots.length) * (isPicked ? 1.5 : 1)})`;
+                ctx.beginPath();
+                ctx.arc(x, y, 1.05, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            const [x, y] = skyXY(head.az, head.el);
+            satHeads.set(s.sat.id, { x, y, head, s });
+            if (seen) {
+                // a small four-pointed star
+                ctx.fillStyle = `rgba(${BLUE},0.9)`;
+                ctx.beginPath();
+                const a = 4.6, b = 1.2;
+                ctx.moveTo(x, y - a); ctx.lineTo(x + b, y - b); ctx.lineTo(x + a, y); ctx.lineTo(x + b, y + b);
+                ctx.lineTo(x, y + a); ctx.lineTo(x - b, y + b); ctx.lineTo(x - a, y); ctx.lineTo(x - b, y - b);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.strokeStyle = `rgba(${BLUE},0.6)`;
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            const name = satName(s.sat.name);
+            if (LABELLED.has(name)) {
+                ctx.fillStyle = `rgba(${BLUE},0.75)`;
+                ctx.fillText(name, x + 7, y + 0.5);
+            }
+        }
     }
 
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -669,66 +1079,270 @@
         ctx.closePath();
     }
 
-    // ---- What a trail is, on a tap ----------------------------------------------------------
+    // ---- What a trail is, on a tap ------------------------------------------------------------
 
-    function describe(p) {
-        const i = p.info || {};
-        const name = i.flight || i.r || p.hex.toUpperCase();
-        const what = i.desc ? titleCase(i.desc) : (i.t || 'Unknown aircraft');
-        const alt = typeof i.alt === 'number' ? `${Math.round(i.alt / 100) * 100 > 0 ? (Math.round(i.alt / 100) * 100).toLocaleString() : i.alt} ft` : '';
-        const mph = typeof i.gs === 'number' ? `${Math.round(i.gs * MI_PER_NM)} mph` : '';
-        const lines = [name, what, [alt, mph].filter(Boolean).join(' · ')];
-        if (i.r && i.flight && i.r !== i.flight) lines[0] = `${i.flight}  ${i.r}`;
-        if (p.fire) lines.push(i.squawk === '1255' ? 'firefighting (squawking 1255)' : 'firefighting aircraft');
-        if (Date.now() - p.lastSeen > LOST_MS) lines.push('gone from range');
-        return lines.filter(Boolean);
-    }
-
+    const card = document.getElementById('card');
     const titleCase = s => s.split(/(\s+)/).map(w => /\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('').replace(/\bBae\b/g, 'BAe');
+    const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const titleIfShouting = s => (s && s === s.toUpperCase() && /[A-Z]{4}/.test(s)) ? titleCase(s) : s;
 
-    function label(p, now) {
-        const head = headOf(p, now);
-        const last = head || p.pts[p.pts.length - 1];
-        const [x, y] = project(last.lat, last.lon);
-        const lines = describe(p);
-        ctx.font = "12px 'Lumios Typewriter', Georgia, serif";
-        const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18;
-        const h = lines.length * 16 + 10;
-        let bx = x + 14, by = y - h - 10;
-        if (bx + w > W - 8) bx = x - w - 14;
-        if (by < 8 + (window.visualViewport ? 0 : 0)) by = y + 12;
-        bx = clamp(bx, 8, W - w - 8);
-        by = clamp(by, 8, H - h - 8);
-        const fadeIn = clamp((picked.until - now) / 400, 0, 1);
-        ctx.globalAlpha = fadeIn;
-        ctx.fillStyle = 'rgba(255,253,247,0.93)';
-        roundRect(bx, by, w, h, 6);
-        ctx.fill();
-        ctx.strokeStyle = p.fire ? 'rgba(181,67,42,0.6)' : 'rgba(74,63,47,0.45)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        lines.forEach((l, k) => {
-            ctx.fillStyle = k === 0 ? '#2c2416' : (p.fire && k === 3 ? '#b5432a' : '#6b5d4f');
-            ctx.fillText(l, bx + 9, by + 7 + k * 16);
-        });
-        ctx.globalAlpha = 1;
+    function planeLines(p) {
+        const i = p.info || {};
+        const d = details.get(p.hex) || {};
+        const ac = d.aircraft || {};
+        const lines = [];
+        const name = i.flight || i.r || p.hex.toUpperCase();
+        lines.push(['title', i.r && i.flight && i.r !== i.flight ? `${i.flight}  ${i.r}` : name]);
+        const what = ac.manufacturer && ac.type ? `${ac.manufacturer} ${ac.type}` : (i.desc ? titleCase(i.desc) : (i.t || 'Unknown aircraft'));
+        lines.push(['', what]);
+
+        const last = p.pts[p.pts.length - 1];
+        const r = d.route;
+        if (r && last && routeFits(r, last.lat, last.lon)) {
+            const place = a => a.city || a.name || a.iata || a.icao;
+            const codes = [r.from, ...(r.stops || []), r.to].map(a => a.iata || a.icao).filter(Boolean).join(' → ');
+            lines.push(['route', `${place(r.from)} → ${place(r.to)}`]);
+            if (codes) lines.push(['faint', codes]);
+        }
+        const airline = r && r.airline;
+        const owner = titleIfShouting(ac.owner || i.ownOp || '');
+        if (airline) lines.push(['', `flown by ${airline}`]);
+        if (owner && (!airline || !owner.toLowerCase().includes(airline.toLowerCase().split(' ')[0]))) {
+            lines.push(['', `owned by ${owner}${ac.ownerCountry && ac.ownerCountry !== 'United States' ? `, ${ac.ownerCountry}` : ''}`]);
+        }
+        if (d.state === 'loading') lines.push(['faint', 'looking it up…']);
+
+        const alt = typeof i.alt === 'number' ? `${(Math.round(i.alt / 100) * 100 || i.alt).toLocaleString()} ft` : '';
+        const mph = typeof i.gs === 'number' ? `${Math.round(i.gs * MI_PER_NM)} mph` : '';
+        lines.push(['', [alt, mph].filter(Boolean).join(' · ')]);
+        if (p.fire) lines.push(['red', i.squawk === '1255' ? 'firefighting (squawking 1255)' : 'firefighting aircraft']);
+        if (Date.now() - p.lastSeen > LOST_MS) lines.push(['faint', 'gone from range']);
+        return lines.filter(l => l[1]);
     }
 
-    inkCanvas.addEventListener('click', e => {
-        const now = Date.now();
-        let best = null, bestD = 34;
-        for (const p of planes.values()) {
-            const head = headOf(p, now) || p.pts[p.pts.length - 1];
-            const [x, y] = project(head.lat, head.lon);
-            const d = Math.hypot(x - e.clientX, y - e.clientY);
-            if (d < bestD) { best = p; bestD = d; }
+    function satLines(id) {
+        const h = satHeads.get(id);
+        const s = h ? h.s : satView.find(v => v.sat.id === id);
+        if (!s) return null;
+        const lines = [['title', satName(s.sat.name)]];
+        if (h) {
+            lines.push(['', `${Math.round(h.head.heightKm * 0.621371).toLocaleString()} mi up`]);
+            lines.push(['', h.head.el > 80 ? 'nearly straight overhead' : `${Math.round(h.head.el)}° up, to the ${compass(h.head.az)}`]);
+            if (h.head.lit && darkHere) lines.push(['blue', "in sunlight while it's dark here: look up"]);
+            else if (!darkHere) lines.push(['faint', 'too light out to see it']);
+            else lines.push(['faint', "in Earth's shadow, so it's dark"]);
         }
-        picked = best ? { hex: best.hex, until: now + 7000 } : null;
+        return lines;
+    }
+
+    function fillCard() {
+        if (!picked) { card.hidden = true; return; }
+        let lines, cls = '';
+        if (picked.kind === 'plane') {
+            const p = planes.get(picked.id);
+            if (!p) { picked = null; card.hidden = true; return; }
+            lines = planeLines(p);
+            cls = p.fire ? 'fire' : '';
+        } else {
+            lines = satLines(picked.id);
+            if (!lines) { picked = null; card.hidden = true; return; }
+            cls = 'sat';
+        }
+        card.className = cls;
+        let html = lines.map(([k, t]) => `<div class="${k}">${esc(t)}</div>`).join('');
+        if (picked.kind === 'plane') {
+            const on = follow === picked.id;
+            html += `<button id="follow" aria-pressed="${on}">${on ? 'Following' : 'Follow'}</button>`;
+        }
+        if (card.innerHTML !== html) card.innerHTML = html;
+        card.hidden = false;
+        picked.filledAt = Date.now();
+    }
+
+    // Keep the card beside what it describes
+    function placeCard(now) {
+        if (!picked || card.hidden) return;
+        let x, y;
+        if (picked.kind === 'plane') {
+            const p = planes.get(picked.id);
+            if (!p || !p.scr || !p.scr.length) return;
+            [x, y] = p.scr[p.scr.length - 1];
+        } else {
+            const h = satHeads.get(picked.id);
+            if (!h) { picked = null; card.hidden = true; return; }
+            x = h.x; y = h.y;
+        }
+        // refresh the words now and then (height, speed, the sky angle)
+        if (now - (picked.filledAt || 0) > 2000) fillCard();
+        const w = card.offsetWidth, h = card.offsetHeight;
+        let bx = x + 14, by = y - h - 12;
+        if (bx + w > W - 8) bx = x - w - 14;
+        if (by < 8) by = y + 14;
+        bx = clamp(bx, 8, W - w - 8);
+        by = clamp(by, 8, H - h - 60);
+        card.style.transform = `translate(${Math.round(bx)}px, ${Math.round(by)}px)`;
+    }
+
+    card.addEventListener('click', e => {
+        if (e.target.id !== 'follow' || !picked) return;
+        if (follow === picked.id) follow = null;
+        else { follow = picked.id; zoom = Math.max(zoom, 1); }
+        fillCard();
+        homeButton();
+        caption();
     });
 
-    // ---- Caption and settings ---------------------------------------------------------------
+    // The plane or satellite nearest a tap, along any part of its trail
+    function distToSeg(px, py, a, b) {
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const len = dx * dx + dy * dy;
+        const t = len ? clamp(((px - a[0]) * dx + (py - a[1]) * dy) / len, 0, 1) : 0;
+        return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+    }
+
+    function hit(x, y) {
+        let best = null, bestD = 22;
+        for (const p of planes.values()) {
+            const scr = p.scr;
+            if (!scr || !scr.length) continue;
+            const last = scr[scr.length - 1];
+            // the head is a bigger target than the trail
+            let d = Math.hypot(last[0] - x, last[1] - y) - 10;
+            for (let i = 1; i < scr.length; i++) d = Math.min(d, distToSeg(x, y, scr[i - 1], scr[i]));
+            if (d < bestD) { best = { kind: 'plane', id: p.hex }; bestD = d; }
+        }
+        for (const [id, h] of satHeads) {
+            let d = Math.hypot(h.x - x, h.y - y) - 8;
+            for (const dot of h.s.dots) {
+                const [sx, sy] = skyXY(dot.az, dot.el);
+                d = Math.min(d, Math.hypot(sx - x, sy - y));
+            }
+            if (d < bestD) { best = { kind: 'sat', id }; bestD = d; }
+        }
+        return best;
+    }
+
+    function tapAt(x, y) {
+        const found = hit(x, y);
+        picked = found;
+        if (found && found.kind === 'plane') lookUp(planes.get(found.id));
+        fillCard();
+    }
+
+    // ---- Dragging, pinching and the wheel ------------------------------------------------------
+
+    const pointers = new Map();       // id -> { x, y }
+    let gesture = null;               // { moved, startX, startY, pinchDist, pinchZoom }
+
+    function minZoom() { return 0.35 * 15 / settings.rangeMi; }
+    function maxZoom() { return 6 * settings.rangeMi / 15; }
+
+    // Move so that the point under (x, y) stays under it after the change in zoom
+    function zoomAt(x, y, newZoom) {
+        newZoom = clamp(newZoom, minZoom(), maxZoom());
+        const before = unproject(x, y);
+        zoom = newZoom;
+        if (!follow) {
+            const after = unproject(x, y);
+            const v = viewCenter();
+            view = { lat: v.lat + before.lat - after.lat, lon: v.lon + before.lon - after.lon };
+        }
+        viewChanged();
+    }
+
+    function panBy(dx, dy) {
+        if (follow) { follow = null; fillCard(); caption(); }
+        const v = viewCenter();
+        const k = scale();
+        view = {
+            lat: clamp(v.lat + dy / k / (60 * MI_PER_NM), -85, 85),
+            lon: v.lon - dx / k / (60 * MI_PER_NM * Math.cos(v.lat * D2R))
+        };
+        viewChanged();
+    }
+
+    let repollTimer = null;
+    function viewChanged() {
+        paperDirty = true;
+        homeButton();
+        // Ask the feed about the new patch of sky once the view settles, if it has left the last one
+        clearTimeout(repollTimer);
+        repollTimer = setTimeout(() => {
+            if (!asked) return;
+            const v = viewCenter();
+            const off = Math.hypot((v.lat - asked.lat) * 69, (v.lon - asked.lon) * 69 * Math.cos(v.lat * D2R));
+            if (off > asked.mi * 0.3 || viewRadiusMi() > asked.mi * 1.2) poll();
+        }, 500);
+    }
+
+    inkCanvas.addEventListener('pointerdown', e => {
+        inkCanvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) gesture = { moved: false, startX: e.clientX, startY: e.clientY };
+        else if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            gesture = { moved: true, pinchDist: Math.hypot(a.x - b.x, a.y - b.y), pinchZoom: zoom, mid: mid([a.x, a.y], [b.x, b.y]) };
+        }
+    });
+
+    inkCanvas.addEventListener('pointermove', e => {
+        const prev = pointers.get(e.pointerId);
+        if (!prev || !gesture) return;
+        const now = { x: e.clientX, y: e.clientY };
+        pointers.set(e.pointerId, now);
+        if (pointers.size === 1) {
+            if (!gesture.moved && Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 8) return;
+            gesture.moved = true;
+            panBy(now.x - prev.x, now.y - prev.y);
+        } else if (pointers.size === 2 && gesture.pinchDist) {
+            const [a, b] = [...pointers.values()];
+            const m = mid([a.x, a.y], [b.x, b.y]);
+            if (!follow) panBy(m[0] - gesture.mid[0], m[1] - gesture.mid[1]);
+            gesture.mid = m;
+            zoomAt(m[0], m[1], gesture.pinchZoom * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinchDist);
+        }
+    });
+
+    function pointerEnd(e) {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        if (pointers.size === 0) {
+            if (gesture && !gesture.moved && e.type === 'pointerup') tapAt(e.clientX, e.clientY);
+            gesture = null;
+        } else if (pointers.size === 1) {
+            // one finger left after a pinch: carry on dragging with it, but it's not a tap
+            const [p] = [...pointers.values()];
+            gesture = { moved: true, startX: p.x, startY: p.y };
+        }
+    }
+    inkCanvas.addEventListener('pointerup', pointerEnd);
+    inkCanvas.addEventListener('pointercancel', pointerEnd);
+
+    inkCanvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        zoomAt(e.clientX, e.clientY, zoom * Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+
+    // Stop Safari's own pinch from zooming the whole page
+    document.addEventListener('gesturestart', e => e.preventDefault());
+
+    const homeEl = document.getElementById('home');
+    function homeButton() {
+        homeEl.hidden = !(view || follow || Math.abs(zoom - 1) > 0.02);
+    }
+    homeEl.addEventListener('click', goHome);
+
+    function goHome() {
+        view = null;
+        follow = null;
+        zoom = 1;
+        viewChanged();
+        fillCard();
+        caption();
+        poll();
+    }
+
+    // ---- Caption and settings -----------------------------------------------------------------
 
     const captionEl = document.getElementById('caption');
 
@@ -741,10 +1355,16 @@
             if (p.fire) fire++;
         }
         const where = center().name;
+        const up = satView.length;
         let text;
         if (failing && now - lastOk > POLL_MS * 2.5) text = `${where} · no word from the sky feed`;
         else if (!lastOk) text = `${where} · listening`;
-        else text = `${aloft === 0 ? 'nothing' : aloft} aloft · ${where}`;
+        else text = `${aloft === 0 ? 'nothing' : aloft} aloft${up ? ` · ${up} satellite${up === 1 ? '' : 's'}` : ''} · ${where}`;
+        if (follow) {
+            const p = planes.get(follow);
+            const i = (p && p.info) || {};
+            text = `following ${i.flight || i.r || follow.toUpperCase()} · ` + text;
+        }
         if (location.hash.includes('debug')) text += ' · ' + JSON.stringify(errors);
         captionEl.innerHTML = '';
         captionEl.append(text);
@@ -759,23 +1379,35 @@
     const sheet = document.getElementById('sheet');
     const backdrop = document.getElementById('sheet-backdrop');
     const whereNote = document.getElementById('where-note');
+    const placeChoice = document.getElementById('place-choice');
+    const searchEl = document.getElementById('search');
+    const resultsEl = document.getElementById('results');
     const openSheet = () => { sheet.hidden = false; backdrop.hidden = false; showChoices(); };
-    const closeSheet = () => { sheet.hidden = true; backdrop.hidden = true; };
+    const closeSheet = () => { sheet.hidden = true; backdrop.hidden = true; searchEl.blur(); };
     captionEl.addEventListener('click', openSheet);
     backdrop.addEventListener('click', closeSheet);
     document.getElementById('close').addEventListener('click', closeSheet);
 
     function showChoices() {
+        placeChoice.hidden = !settings.place;
+        if (settings.place) placeChoice.textContent = settings.place.name;
         for (const b of document.querySelectorAll('#where button')) b.setAttribute('aria-pressed', b.dataset.where === settings.where);
         for (const b of document.querySelectorAll('#range button')) b.setAttribute('aria-pressed', +b.dataset.range === settings.rangeMi);
+        document.getElementById('sats-on').setAttribute('aria-pressed', settings.sats);
         document.getElementById('screen-on').setAttribute('aria-pressed', settings.screenOn);
     }
 
     function moved() {
         planes = new Map();
         picked = null;
+        follow = null;
+        view = null;
+        zoom = 1;
         lastOk = 0;
-        resize();
+        card.hidden = true;
+        paperDirty = true;
+        homeButton();
+        updateSats();
         caption();
         poll();
     }
@@ -783,8 +1415,8 @@
     document.getElementById('where').addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
-        if (b.dataset.where === 'valley') {
-            settings.where = 'valley';
+        if (b.dataset.where === 'valley' || b.dataset.where === 'place') {
+            settings.where = b.dataset.where;
             whereNote.hidden = true;
             saveSettings();
             showChoices();
@@ -806,14 +1438,90 @@
         }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
     });
 
+    // Place search, from Open-Meteo's free list of places (no key, and it lets pages ask it)
+    let searchTimer = null, searchSeq = 0;
+    searchEl.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        const q = searchEl.value.trim();
+        if (q.length < 2) { resultsEl.innerHTML = ''; return; }
+        searchTimer = setTimeout(() => findPlaces(q), 350);
+    });
+    searchEl.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        clearTimeout(searchTimer);
+        findPlaces(searchEl.value.trim());
+    });
+
+    async function findPlaces(q) {
+        if (q.length < 2) return;
+        const seq = ++searchSeq;
+        // "Talent, OR" searches for Talent and puts the Oregon one first
+        const [name, ...rest] = q.split(',').map(s => s.trim());
+        const hint = rest.join(' ').toLowerCase();
+        try {
+            const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=8&language=en&format=json`);
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            if (seq !== searchSeq) return;
+            let list = data.results || [];
+            if (hint) {
+                const score = r => [r.admin1, r.admin2, r.country, r.country_code].filter(Boolean).some(s => s.toLowerCase().startsWith(hint) || abbr(s) === hint) ? 0 : 1;
+                list = list.map((r, i) => [score(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+            }
+            resultsEl.innerHTML = '';
+            if (!list.length) {
+                resultsEl.innerHTML = '<button disabled>Nothing by that name. Try a nearby town.</button>';
+                return;
+            }
+            for (const r of list.slice(0, 6)) {
+                const b = document.createElement('button');
+                const where = [r.admin1, r.country].filter((s, i, a) => s && s !== r.name && a.indexOf(s) === i).join(', ');
+                b.innerHTML = `${esc(r.name)}${where ? ` <span>${esc(where)}</span>` : ''}`;
+                b.addEventListener('click', () => pickPlace(r));
+                resultsEl.append(b);
+            }
+        } catch (e) {
+            if (seq !== searchSeq) return;
+            resultsEl.innerHTML = '<button disabled>Couldn\'t search just now. Try again in a moment.</button>';
+        }
+    }
+
+    // US state abbreviations, so "Talent, OR" finds Oregon
+    const STATES = { alabama: 'al', alaska: 'ak', arizona: 'az', arkansas: 'ar', california: 'ca', colorado: 'co', connecticut: 'ct', delaware: 'de', florida: 'fl', georgia: 'ga', hawaii: 'hi', idaho: 'id', illinois: 'il', indiana: 'in', iowa: 'ia', kansas: 'ks', kentucky: 'ky', louisiana: 'la', maine: 'me', maryland: 'md', massachusetts: 'ma', michigan: 'mi', minnesota: 'mn', mississippi: 'ms', missouri: 'mo', montana: 'mt', nebraska: 'ne', nevada: 'nv', 'new hampshire': 'nh', 'new jersey': 'nj', 'new mexico': 'nm', 'new york': 'ny', 'north carolina': 'nc', 'north dakota': 'nd', ohio: 'oh', oklahoma: 'ok', oregon: 'or', pennsylvania: 'pa', 'rhode island': 'ri', 'south carolina': 'sc', 'south dakota': 'sd', tennessee: 'tn', texas: 'tx', utah: 'ut', vermont: 'vt', virginia: 'va', washington: 'wa', 'west virginia': 'wv', wisconsin: 'wi', wyoming: 'wy', 'united states': 'usa', 'united kingdom': 'uk' };
+    const abbr = s => STATES[s.toLowerCase()] || '';
+
+    function pickPlace(r) {
+        settings.where = 'place';
+        settings.place = { name: r.name, lat: +r.latitude.toFixed(4), lon: +r.longitude.toFixed(4) };
+        saveSettings();
+        searchEl.value = '';
+        resultsEl.innerHTML = '';
+        searchEl.blur();
+        whereNote.hidden = true;
+        showChoices();
+        moved();
+    }
+
     document.getElementById('range').addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
         settings.rangeMi = +b.dataset.range;
         saveSettings();
         showChoices();
-        resize();
+        zoom = 1;
+        viewChanged();
         poll();
+    });
+
+    document.getElementById('sats-on').addEventListener('click', () => {
+        settings.sats = !settings.sats;
+        saveSettings();
+        showChoices();
+        if (settings.sats && !sats.length) loadSats();
+        updateSats();
+        if (picked && picked.kind === 'sat') { picked = null; card.hidden = true; }
+        caption();
     });
 
     // ---- Keep the screen on ----------------------------------------------------------------
@@ -833,15 +1541,18 @@
 
     // ---- Run -------------------------------------------------------------------------------
 
-    let pollTimer = null;
+    let pollTimer = null, satTimer = null;
     function start() {
         if (pollTimer) return;
         poll();
         pollTimer = setInterval(poll, POLL_MS);
+        updateSats();
+        satTimer = setInterval(() => { updateSats(); caption(); }, 5000);
         wake();
     }
     function stop() {
         clearInterval(pollTimer);
+        clearInterval(satTimer);
         pollTimer = null;
         store();
     }
@@ -850,17 +1561,19 @@
     window.addEventListener('resize', resize);
     setInterval(() => { prune(); store(); caption(); }, 30000);
 
-    // About 20 frames a second is plenty for planes this slow, and easy on the battery
+    // About 20 frames a second is plenty for planes this slow, and easy on the battery. While a
+    // finger is moving the view, every frame.
     let lastFrame = 0;
     function frame(t) {
-        if (t - lastFrame > 48) { draw(); lastFrame = t; }
+        if (t - lastFrame > 48 || pointers.size) { draw(); lastFrame = t; }
         requestAnimationFrame(frame);
     }
 
     restore();
     resize();
     caption();
-    document.fonts && document.fonts.ready.then(drawPaper);
+    document.fonts && document.fonts.ready.then(() => { paperDirty = true; });
+    loadSats().then(() => { updateSats(); caption(); });
     start();
     requestAnimationFrame(frame);
 

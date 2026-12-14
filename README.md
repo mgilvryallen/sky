@@ -1,17 +1,20 @@
 # Sky
 
-The planes over the Rogue Valley right now, drawn as slow ink trails on paper.
+The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails on paper, with the satellites passing overhead.
 
 **Use it:** https://mgilvryallen.github.io/sky/
 
 - **Ink trails:** each plane leaves a brush stroke behind it that dries and fades over twenty minutes. The lower it flies, the darker and wider the stroke; airliners at 35,000 feet are fine pale lines.
 - **Firefighting aircraft in red:** air tankers, scoopers, Skycranes and Chinooks on civil registrations, plus anything squawking 1255, the code for firefighting aircraft. A small red seal rides at the front of the stroke.
 - **Helicopters** have an open ring at the head of the stroke.
-- **Tap the end of a trail** to see the flight, the aircraft, how high and how fast.
-- **Where:** the Rogue Valley (centered on Talent), or wherever you are.
+- **Tap anywhere on a trail** to see the flight, the aircraft, how high and how fast, and, where the public databases know, who owns it, the airline and where it's flying from and to. A route is only shown if it passes where the plane actually is.
+- **Follow** a plane from its box and the map keeps it in the middle.
+- **Drag to look around, pinch to zoom** (or use a mouse wheel). The round button brings you back home.
+- **Satellites:** the brighter ones (the space stations, Hubble, old rocket stages) drawn in blue dots as a sky chart around home: the middle is straight overhead and the ring is the horizon. A small star means it's in sunlight while it's dark where you are, so you might see it. Tap one for its height and where to look. They can be turned off.
+- **Where:** the Rogue Valley (centered on Talent), wherever you are, or any place you search for.
 - **How far:** close (15 miles), the valley (40) or wide (90).
 - **Keep the screen on** if you want to leave it up like a clock.
-- Towns, peaks and the Medford airport are marked faintly for bearings, with north at the top.
+- Towns, peaks and the Medford airport are marked faintly for bearings around the Rogue Valley, with north at the top. Elsewhere, just the place you picked is marked.
 - Add `#demo` to the address to see it with made-up planes, fire tanker included.
 
 ## Put it on your phone
@@ -25,7 +28,9 @@ It needs a signal to show planes. It checks for new positions every ten seconds 
 
 Planes broadcast their own position (ADS-B). Volunteers' receivers pick it up and share it free: this reads [adsb.fi](https://adsb.fi), falling back to [adsb.lol](https://adsb.lol). No account or key. These feeds are for non-commercial use. Some planes, mostly military and small private ones, don't broadcast or ask not to be shown.
 
-Neither feed lets a web page on another site read it directly, so the page goes through a small pass-through that adds the header browsers need: `netlify/functions/feed.mjs` (or the same thing for Cloudflare in `cloudflare-worker.js`). Its address goes in `PROXY` near the top of the script in `index.html`. Served from Netlify itself, the page finds it on its own.
+Neither feed lets a web page on another site read it directly, so the page goes through a small pass-through that adds the header browsers need: `netlify/functions/feed.mjs` (or the same thing for Cloudflare in `cloudflare-worker.js`). Its address goes in `NETLIFY` near the top of the script in `index.html`. Served from Netlify itself, the page finds it on its own.
+
+The same Netlify site has two more small functions: `sats.mjs` passes on [CelesTrak](https://celestrak.org)'s list of satellite orbits (kept for six hours, so CelesTrak is asked a few times a day), and `plane.mjs` looks up a plane's owner on [adsbdb.com](https://www.adsbdb.com) and its route on adsb.lol. The satellites' positions are worked out in the page with [satellite.js](https://github.com/shashwatak/satellite-js) (MIT license, in `satellite.min.js`). Place search uses [Open-Meteo](https://open-meteo.com)'s free list of places.
 
 ## Make your own copy
 

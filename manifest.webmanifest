@@ -1,7 +1,7 @@
 {
   "name": "Sky",
   "short_name": "Sky",
-  "description": "The planes over the Rogue Valley right now, drawn as slow ink trails on paper from their public transponder signals. Firefighting aircraft show in red. Tap a trail to see what it is, or switch to wherever you are.",
+  "description": "The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails on paper from their public transponder signals, with the satellites passing overhead. Firefighting aircraft show in red. Tap a trail to see what it is.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
