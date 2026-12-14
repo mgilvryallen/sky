@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Sky</title>
+    <meta name="description" content="The planes over the Rogue Valley right now, drawn as slow ink trails on paper from their public transponder signals. Firefighting aircraft show in red. Tap a trail to see what it is, or switch to wherever you are.">
+    <meta name="theme-color" content="#f7f3e9">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Sky">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.webmanifest">
+    <!-- A PNG too: Safari's tabs don't show an SVG icon, and would show another app's instead -->
+    <link rel="icon" href="icons/icon-192.png?v=1" type="image/png" sizes="192x192">
+    <link rel="icon" href="icons/icon.svg?v=1" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-180.png?v=1">
+    <style>
+        @font-face {
+            font-family: 'Rug Pull';
+            src: url('fonts/TAYRugPull.otf') format('opentype');
+            font-display: swap;
+        }
+
+        @font-face {
+            font-family: 'Lumios Typewriter';
+            src: url('fonts/LumiosTypewriter-Old.ttf') format('truetype');
+            font-display: swap;
+        }
+
+        :root {
+            --parchment: #f7f3e9;
+            --paper: #fffdf7;
+            --ink: #2c2416;
+            --heading: #4a3f2f;
+            --tan: #8b7759;
+            --light-tan: #c9bda5;
+            --muted: #6b5d4f;
+            --vermilion: #b5432a;
+        }
+
+        [hidden] { display: none !important; }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            height: 100%;
+            background: var(--parchment);
+            color: var(--ink);
+            overflow: hidden;
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body { font-family: 'Lumios Typewriter', Georgia, serif; }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: manipulation;
+        }
+
+        #caption {
+            position: fixed;
+            left: calc(14px + env(safe-area-inset-left));
+            bottom: calc(12px + env(safe-area-inset-bottom));
+            font: inherit;
+            font-size: 13px;
+            letter-spacing: 0.02em;
+            color: var(--muted);
+            background: none;
+            border: none;
+            padding: 8px 6px;
+            cursor: pointer;
+            opacity: 0.85;
+            text-align: left;
+        }
+
+        #caption .fire { color: var(--vermilion); }
+
+        #sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(44, 36, 22, 0.12);
+        }
+
+        #sheet {
+            position: fixed;
+            left: 50%;
+            bottom: calc(14px + env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            width: min(420px, calc(100% - 24px));
+            max-height: calc(100% - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            overflow-y: auto;
+            background: var(--paper);
+            border: 1.5px solid var(--heading);
+            border-radius: 12px;
+            box-shadow: 0 0 0 4px var(--paper), 0 0 0 5px var(--light-tan), 0 10px 30px rgba(44, 36, 22, 0.15);
+            padding: 20px 20px 16px;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        #sheet h1 {
+            font-family: 'Rug Pull', Georgia, serif;
+            font-weight: normal;
+            font-size: 30px;
+            color: var(--heading);
+            line-height: 1;
+            margin-bottom: 14px;
+        }
+
+        #sheet h2 {
+            font-size: 12px;
+            font-weight: normal;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--tan);
+            margin: 14px 0 6px;
+        }
+
+        .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .choices button, #close, #screen-on {
+            font: inherit;
+            font-size: 13px;
+            color: var(--heading);
+            background: var(--parchment);
+            border: 1px solid var(--light-tan);
+            border-radius: 7px;
+            padding: 7px 11px;
+            cursor: pointer;
+        }
+
+        .choices button[aria-pressed="true"], #screen-on[aria-pressed="true"] {
+            background: var(--heading);
+            border-color: var(--heading);
+            color: var(--paper);
+        }
+
+        #where-note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+        .key { display: grid; grid-template-columns: 46px 1fr; gap: 6px 10px; align-items: center; color: var(--muted); font-size: 13px; }
+        .key svg { width: 46px; height: 16px; }
+
+        .small { color: var(--muted); font-size: 12px; margin-top: 14px; }
+        .small a { color: var(--heading); }
+
+        #close { margin-top: 16px; width: 100%; padding: 10px; }
+    </style>
+</head>
+<body>
+    <canvas id="paper" aria-hidden="true"></canvas>
+    <canvas id="ink" aria-label="Planes overhead, drawn as ink trails"></canvas>
+    <button id="caption" aria-label="Settings and key">&nbsp;</button>
+
+    <div id="sheet-backdrop" hidden></div>
+    <div id="sheet" role="dialog" aria-label="Sky settings" hidden>
+        <h1>Sky</h1>
+        <p>The planes over you right now, drawn as they fly. The trails dry and fade over twenty minutes.</p>
+
+        <h2>Where</h2>
+        <div class="choices" id="where">
+            <button data-where="valley">Rogue Valley</button>
+            <button data-where="here">Where I am</button>
+        </div>
+        <p id="where-note" hidden></p>
+
+        <h2>How far</h2>
+        <div class="choices" id="range">
+            <button data-range="15">Close, 15 mi</button>
+            <button data-range="40">Valley, 40 mi</button>
+            <button data-range="90">Wide, 90 mi</button>
+        </div>
+
+        <h2>Key</h2>
+        <div class="key">
+            <svg viewBox="0 0 46 16"><path d="M2 12 Q20 2 40 8" fill="none" stroke="#2c2416" stroke-width="3" stroke-linecap="round" opacity="0.8"/><circle cx="40" cy="8" r="2.6" fill="#2c2416"/></svg>
+            <span>A plane. The lower it flies, the darker and wider the stroke.</span>
+            <svg viewBox="0 0 46 16"><path d="M2 12 Q20 2 40 8" fill="none" stroke="#2c2416" stroke-width="1" stroke-linecap="round" opacity="0.5"/><circle cx="40" cy="8" r="1.6" fill="#2c2416" opacity="0.6"/></svg>
+            <span>Up high, like the airliners at 35,000 feet.</span>
+            <svg viewBox="0 0 46 16"><path d="M2 12 Q20 2 40 8" fill="none" stroke="#2c2416" stroke-width="2" stroke-linecap="round" opacity="0.7"/><circle cx="40" cy="8" r="3" fill="none" stroke="#2c2416" stroke-width="1.3"/></svg>
+            <span>A helicopter.</span>
+            <svg viewBox="0 0 46 16"><path d="M2 12 Q20 2 40 8" fill="none" stroke="#b5432a" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/><rect x="36" y="4" width="8" height="8" rx="1" fill="#b5432a"/></svg>
+            <span>Firefighting: air tankers, scoopers, Skycranes, and anything squawking 1255.</span>
+        </div>
+        <p class="small">Tap the end of a trail to see what it is.</p>
+
+        <h2>Screen</h2>
+        <button id="screen-on" aria-pressed="false">Keep the screen on</button>
+
+        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds.</p>
+        <p class="small">Made by <a href="https://mgilvryallen.com" target="_blank" rel="noopener">M'Gilvry Allen</a>.</p>
+
+        <button id="close">Close</button>
+    </div>
+
+    <script>
+    'use strict';
+
+    // ---- Settings -------------------------------------------------------------------------
+
+    // Talent, between Medford and Ashland
+    const VALLEY = { lat: 42.2457, lon: -122.7887, name: 'Rogue Valley' };
+    const MI_PER_NM = 1.15078;
+
+    const saved = JSON.parse(localStorage.getItem('sky-settings') || '{}');
+    const settings = {
+        where: saved.where === 'here' ? 'here' : 'valley',
+        here: saved.here || null,            // last fix for "where I am": { lat, lon }
+        rangeMi: [15, 40, 90].includes(saved.rangeMi) ? saved.rangeMi : 40,
+        screenOn: !!saved.screenOn
+    };
+    const saveSettings = () => localStorage.setItem('sky-settings', JSON.stringify(settings));
+
+    function center() {
+        if (settings.where === 'here' && settings.here) return { lat: settings.here.lat, lon: settings.here.lon, name: 'Where you are' };
+        return VALLEY;
+    }
+
+    // ---- Landmarks (only drawn when in view) ----------------------------------------------
+
+    const PLACES = [
+        { name: 'Medford', lat: 42.3265, lon: -122.8756 },
+        { name: 'Ashland', lat: 42.1946, lon: -122.7095 },
+        { name: 'Talent', lat: 42.2457, lon: -122.7887, small: true },
+        { name: 'Phoenix', lat: 42.2754, lon: -122.8181, small: true },
+        { name: 'Jacksonville', lat: 42.3135, lon: -122.9670, small: true },
+        { name: 'Central Point', lat: 42.3760, lon: -122.9164, small: true },
+        { name: 'Eagle Point', lat: 42.4726, lon: -122.8028, small: true },
+        { name: 'Grants Pass', lat: 42.4390, lon: -123.3284 },
+        { name: 'Cave Junction', lat: 42.1629, lon: -123.6481, small: true },
+        { name: 'Shady Cove', lat: 42.6107, lon: -122.8123, small: true },
+        { name: 'Klamath Falls', lat: 42.2249, lon: -121.7817 },
+        { name: 'Yreka', lat: 41.7354, lon: -122.6345 },
+        { name: 'Roseburg', lat: 43.2165, lon: -123.3417 },
+        { name: 'Brookings', lat: 42.0526, lon: -124.2840 },
+        { name: 'Mt. McLoughlin', lat: 42.4447, lon: -122.3156, peak: true },
+        { name: 'Mt. Ashland', lat: 42.0805, lon: -122.7175, peak: true },
+        { name: 'Mt. Shasta', lat: 41.4092, lon: -122.1949, peak: true },
+        { name: 'Crater Lake', lat: 42.9446, lon: -122.1090, lake: true },
+        { name: 'MFR', lat: 42.3742, lon: -122.8735, airport: true }
+    ];
+
+    // ---- Firefighting aircraft ------------------------------------------------------------
+    // Squawk 1255 is the US code for firefighting aircraft. The types are ones that, on a US
+    // registration, are nearly always air tankers or fire helicopters.
+
+    const FIRE_TYPES = new Set([
+        'CL2T', 'CL2P', 'CL4T', 'DH15',        // Canadair / De Havilland scoopers
+        'AT8T', 'AT8F', 'AT6T',                // Air Tractor single-engine air tankers
+        'S2P', 'S2T', 'OV10',                  // CAL FIRE Trackers and Broncos
+        'B461', 'B462', 'B463', 'RJ85',        // BAe 146 / Avro RJ air tankers
+        'MD87', 'DC10', 'C130', 'L100', 'P3',  // large and very large air tankers
+        'S64', 'H47'                           // Skycranes and Chinooks
+    ]);
+
+    function isFire(a) {
+        if (a.squawk === '1255') return true;
+        const t = (a.t || '').toUpperCase();
+        const civil = (a.r || '').toUpperCase().startsWith('N') || (a.r || '').toUpperCase().startsWith('C-');
+        return FIRE_TYPES.has(t) && civil;
+    }
+
+    const HELI = /^(H47|H60|H64|EC\d|AS3|AS5|AS6|B06|B07|B212|B412|B429|B407|B505|R22|R44|R66|S76|S92|S64|S70|UH1|A109|A119|A139|A169|BK17|MD52|MD60|NH90|EH10)/i;
+    const isHeli = a => a.category === 'A7' || HELI.test(a.t || '');
+
+    // ---- Aircraft data -------------------------------------------------------------------
+    // Free feeds with no key, all in the same readsb format. Each is tried in turn when the
+    // one before it fails. They ask for no more than one request a second; this asks every ten.
+
+    const FEEDS = [
+        { name: 'airplanes.live', url: (lat, lon, nm) => `https://api.airplanes.live/v2/point/${lat}/${lon}/${nm}` },
+        { name: 'adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
+        { name: 'adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
+    ];
+    const POLL_MS = 10000;
+    const LIFE_MS = 20 * 60 * 1000;   // how long a trail takes to fade
+    const LOST_MS = 90 * 1000;        // a plane not heard from in this long has left
+
+    let feedIndex = 0;
+    let lastOk = 0;
+    let failing = false;
+    let planes = new Map();           // hex -> { hex, pts: [{lat, lon, t, alt}], info, lastSeen, fire, heli }
+
+    async function poll() {
+        if (DEMO) { take(demo(), Date.now()); lastOk = Date.now(); caption(); return; }
+        const c = center();
+        const nm = Math.min(250, Math.ceil(settings.rangeMi / MI_PER_NM * 1.35));
+        for (let tries = 0; tries < FEEDS.length; tries++) {
+            const feed = FEEDS[(feedIndex + tries) % FEEDS.length];
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 8000);
+                const res = await fetch(feed.url(c.lat.toFixed(4), c.lon.toFixed(4), nm), { signal: ctrl.signal, cache: 'no-store' });
+                clearTimeout(timer);
+                if (!res.ok) throw new Error(res.status);
+                const data = await res.json();
+                const list = data.ac || data.aircraft || [];
+                const now = typeof data.now === 'number' ? (data.now > 1e12 ? data.now : data.now * 1000) : Date.now();
+                take(list, Math.min(now, Date.now()));
+                feedIndex = (feedIndex + tries) % FEEDS.length;
+                lastOk = Date.now();
+                failing = false;
+                caption();
+                return;
+            } catch (err) {
+                // try the next feed
+            }
+        }
+        failing = true;
+        caption();
+    }
+
+    // Made-up planes, for trying it out with #demo on the end of the address
+    const DEMO = location.hash.includes('demo');
+    let demoPlanes = null;
+    function demo() {
+        const c = center();
+        if (!demoPlanes) {
+            const kinds = [
+                { flight: 'ASA1234', t: 'B738', desc: 'BOEING 737-800', alt: 36000, gs: 450, category: 'A3' },
+                { flight: 'UAL5521', t: 'E75L', desc: 'EMBRAER 175', alt: 9000, gs: 260, category: 'A3' },
+                { flight: 'N4471P', t: 'C172', desc: 'CESSNA 172', alt: 4500, gs: 105, category: 'A1' },
+                { flight: 'SKW3301', t: 'CRJ7', desc: 'BOMBARDIER CRJ-700', alt: 22000, gs: 380, category: 'A3' },
+                { flight: 'FDX88', t: 'B763', desc: 'BOEING 767-300', alt: 39000, gs: 480, category: 'A5' },
+                { flight: 'N162AF', r: 'N162AF', t: 'B462', desc: 'BAE 146-200', alt: 6500, gs: 230, category: 'A3' },
+                { flight: 'N172AC', r: 'N172AC', t: 'S64', desc: 'SIKORSKY S-64 SKYCRANE', alt: 3800, gs: 90, category: 'A7' },
+                { flight: 'LIFE2', t: 'EC35', desc: 'EUROCOPTER EC-135', alt: 2500, gs: 120, category: 'A7' }
+            ];
+            demoPlanes = kinds.map((k, i) => ({ ...k, hex: 'd' + (10000 + i * 7919).toString(16), r: k.r || 'N' + (100 + i) + 'XY',
+                lat: c.lat + (Math.random() - 0.5) * 0.9, lon: c.lon + (Math.random() - 0.5) * 1.2, track: Math.random() * 360, turn: (Math.random() - 0.5) * 6 }));
+        }
+        for (const a of demoPlanes) {
+            const nm = a.gs * POLL_MS / 1000 / 3600;
+            a.track = (a.track + a.turn + 360) % 360;
+            a.lat += nm * Math.cos(a.track * Math.PI / 180) / 60;
+            a.lon += nm * Math.sin(a.track * Math.PI / 180) / (60 * Math.cos(a.lat * Math.PI / 180));
+        }
+        return demoPlanes.map(a => ({ ...a, alt_baro: a.alt, seen_pos: 0.4 }));
+    }
+
+    function take(list, now) {
+        for (const a of list) {
+            if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || !a.hex) continue;
+            if (a.alt_baro === 'ground' || (a.gs !== undefined && a.gs < 35 && !isHeli(a))) continue;
+            const t = now - (a.seen_pos || 0) * 1000;
+            const alt = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 10000);
+            let p = planes.get(a.hex);
+            if (!p) {
+                p = { hex: a.hex, pts: [] };
+                planes.set(a.hex, p);
+            }
+            const last = p.pts[p.pts.length - 1];
+            if (!last || t > last.t + 500) p.pts.push({ lat: a.lat, lon: a.lon, t, alt });
+            p.info = {
+                flight: (a.flight || '').trim(),
+                r: a.r || '',
+                t: a.t || '',
+                desc: a.desc || '',
+                alt,
+                gs: a.gs,
+                track: a.track,
+                squawk: a.squawk
+            };
+            p.lastSeen = Date.now();
+            p.posTime = t;
+            p.fire = p.fire || isFire(a);
+            p.heli = isHeli(a);
+        }
+    }
+
+    function prune() {
+        const now = Date.now();
+        for (const [hex, p] of planes) {
+            p.pts = p.pts.filter(pt => now - pt.t < LIFE_MS);
+            if (!p.pts.length) planes.delete(hex);
+        }
+    }
+
+    // Keep trails across a reload or a trip to another app
+    function store() {
+        prune();
+        if (DEMO) return;
+        const c = center();
+        localStorage.setItem('sky-trails', JSON.stringify({ lat: c.lat, lon: c.lon, saved: Date.now(), planes: [...planes.values()] }));
+    }
+
+    function restore() {
+        try {
+            if (DEMO) return;
+            const s = JSON.parse(localStorage.getItem('sky-trails') || 'null');
+            const c = center();
+            if (!s || Date.now() - s.saved > LIFE_MS || Math.abs(s.lat - c.lat) > 0.01 || Math.abs(s.lon - c.lon) > 0.01) return;
+            for (const p of s.planes) planes.set(p.hex, p);
+            prune();
+        } catch (e) { /* start fresh */ }
+    }
+
+    // ---- Drawing --------------------------------------------------------------------------
+
+    const paperCanvas = document.getElementById('paper');
+    const inkCanvas = document.getElementById('ink');
+    const pctx = paperCanvas.getContext('2d');
+    const ctx = inkCanvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1, pxPerMi = 1;
+
+    const INK = [44, 36, 22];
+    const RED = [181, 67, 42];
+
+    function project(lat, lon) {
+        const c = center();
+        const x = (lon - c.lon) * Math.cos(c.lat * Math.PI / 180) * 60 * MI_PER_NM;
+        const y = -(lat - c.lat) * 60 * MI_PER_NM;
+        return [W / 2 + x * pxPerMi, H / 2 + y * pxPerMi];
+    }
+
+    function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        for (const cv of [paperCanvas, inkCanvas]) {
+            cv.width = Math.round(W * DPR);
+            cv.height = Math.round(H * DPR);
+        }
+        // The range reaches the nearer edge of the screen, with a little margin
+        pxPerMi = (Math.min(W, H) / 2) * 0.92 / settings.rangeMi;
+        drawPaper();
+    }
+
+    // A seeded random, so the paper's grain stays put between frames and loads
+    function rng(seed) {
+        return () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+        };
+    }
+
+    function drawPaper() {
+        const c = pctx;
+        c.setTransform(DPR, 0, 0, DPR, 0, 0);
+        c.fillStyle = '#f7f3e9';
+        c.fillRect(0, 0, W, H);
+
+        // Fibres and grain
+        const r = rng(7);
+        c.lineCap = 'round';
+        for (let i = 0; i < (W * H) / 260; i++) {
+            const x = r() * W, y = r() * H;
+            const len = 3 + r() * 14, ang = r() * Math.PI;
+            c.strokeStyle = r() < 0.5 ? 'rgba(139,119,89,0.07)' : 'rgba(255,253,247,0.5)';
+            c.lineWidth = 0.4 + r() * 0.6;
+            c.beginPath();
+            c.moveTo(x, y);
+            c.quadraticCurveTo(x + Math.cos(ang) * len / 2 + (r() - 0.5) * 3, y + Math.sin(ang) * len / 2 + (r() - 0.5) * 3, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+            c.stroke();
+        }
+        for (let i = 0; i < (W * H) / 90; i++) {
+            c.fillStyle = `rgba(110,93,70,${0.02 + r() * 0.05})`;
+            c.fillRect(r() * W, r() * H, 1, 1);
+        }
+        // A soft darkening toward the edges, like an old sheet
+        const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+        g.addColorStop(0, 'rgba(201,189,165,0)');
+        g.addColorStop(1, 'rgba(201,189,165,0.28)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, W, H);
+
+        // The edge of the range, as a faint ring, and north
+        const R = settings.rangeMi * pxPerMi;
+        c.strokeStyle = 'rgba(139,119,89,0.22)';
+        c.lineWidth = 0.8;
+        c.setLineDash([1.5, 5]);
+        c.beginPath();
+        c.arc(W / 2, H / 2, R, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = 'rgba(107,93,79,0.45)';
+        c.font = "11px 'Lumios Typewriter', Georgia, serif";
+        c.textAlign = 'center';
+        c.textBaseline = 'bottom';
+        c.fillText('N', W / 2, H / 2 - R - 4);
+
+        // Places
+        c.textBaseline = 'middle';
+        for (const pl of PLACES) {
+            const [x, y] = project(pl.lat, pl.lon);
+            if (x < 10 || x > W - 10 || y < 10 || y > H - 10) continue;
+            if (pl.small && settings.rangeMi > 40) continue;
+            if (Math.hypot(x - W / 2, y - H / 2) > R * 1.08) continue;
+            c.fillStyle = 'rgba(107,93,79,0.42)';
+            if (pl.peak) {
+                c.beginPath();
+                c.moveTo(x - 4, y + 3);
+                c.lineTo(x, y - 3.5);
+                c.lineTo(x + 4, y + 3);
+                c.closePath();
+                c.fill();
+            } else if (pl.airport) {
+                c.strokeStyle = 'rgba(107,93,79,0.42)';
+                c.lineWidth = 1;
+                c.beginPath();
+                c.moveTo(x - 3.5, y); c.lineTo(x + 3.5, y);
+                c.moveTo(x, y - 3.5); c.lineTo(x, y + 3.5);
+                c.stroke();
+            } else if (pl.lake) {
+                c.beginPath();
+                c.ellipse(x, y, 4, 3, 0, 0, Math.PI * 2);
+                c.fill();
+            } else {
+                c.beginPath();
+                c.arc(x, y, pl.small ? 1.4 : 1.9, 0, Math.PI * 2);
+                c.fill();
+            }
+            c.fillStyle = 'rgba(107,93,79,0.5)';
+            c.font = `${pl.small || pl.airport ? 10 : 11}px 'Lumios Typewriter', Georgia, serif`;
+            c.textAlign = 'left';
+            c.fillText(pl.name, x + 6, y + 0.5);
+        }
+
+        // You, as a small seal
+        if (settings.where === 'here' && settings.here) {
+            c.fillStyle = 'rgba(181,67,42,0.75)';
+            c.beginPath();
+            c.arc(W / 2, H / 2, 3, 0, Math.PI * 2);
+            c.fill();
+        }
+    }
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    // The stroke for a point: low planes thick and dark, high ones fine and pale
+    function brush(alt) {
+        const h = clamp(alt / 38000, 0, 1);
+        return { w: 3.6 - 2.7 * Math.pow(h, 0.7), a: 0.95 - 0.45 * h };
+    }
+
+    // Where a plane is now, carried forward from its last reported position at its speed
+    function headOf(p, now) {
+        const last = p.pts[p.pts.length - 1];
+        const info = p.info || {};
+        if (now - p.lastSeen > LOST_MS || typeof info.gs !== 'number' || typeof info.track !== 'number') return null;
+        const dt = clamp((now - last.t) / 1000, 0, 40);
+        const nmMoved = info.gs * dt / 3600;
+        const tr = info.track * Math.PI / 180;
+        const dLat = nmMoved * Math.cos(tr) / 60;
+        const dLon = nmMoved * Math.sin(tr) / (60 * Math.cos(last.lat * Math.PI / 180));
+        return { lat: last.lat + dLat, lon: last.lon + dLon, t: now, alt: last.alt };
+    }
+
+    let picked = null;     // { hex, until }
+
+    function draw() {
+        const now = Date.now();
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Fire last, so red sits on top
+        const list = [...planes.values()].sort((a, b) => (a.fire - b.fire) || ((b.info?.alt || 0) - (a.info?.alt || 0)));
+        for (const p of list) {
+            const head = headOf(p, now);
+            const pts = head ? [...p.pts, head] : p.pts;
+            const col = p.fire ? RED : INK;
+            const seed = parseInt(p.hex.slice(-4), 16) || 1;
+            const scr = pts.map(pt => project(pt.lat, pt.lon));
+
+            // The trail, one segment at a time, fading and spreading as it dries
+            for (let i = 1; i < pts.length; i++) {
+                const age = (now - pts[i - 1].t) / LIFE_MS;
+                if (age >= 1) continue;
+                const fade = Math.pow(1 - age, 1.6);
+                const b = brush(pts[i].alt);
+                const spread = 1 + age * 0.9;
+                const [x0, y0] = i > 1 ? mid(scr[i - 2], scr[i - 1]) : scr[i - 1];
+                const [x1, y1] = i < pts.length - 1 ? mid(scr[i - 1], scr[i]) : scr[i];
+                const [cx, cy] = scr[i - 1];
+                // the wash
+                ctx.strokeStyle = `rgba(${col},${b.a * fade * 0.28})`;
+                ctx.lineWidth = b.w * spread * 2.1;
+                seg(x0, y0, cx, cy, x1, y1, i > 1);
+                // the body
+                ctx.strokeStyle = `rgba(${col},${b.a * fade * 0.7})`;
+                ctx.lineWidth = b.w * spread;
+                seg(x0, y0, cx, cy, x1, y1, i > 1);
+                // a dry edge where the brush drags
+                const off = (((seed * (i + 3)) % 7) - 3) * 0.12 * b.w;
+                ctx.strokeStyle = `rgba(${col},${b.a * fade * 0.35})`;
+                ctx.lineWidth = Math.max(0.5, b.w * 0.35);
+                seg(x0 + off, y0 - off, cx + off, cy - off, x1 + off, y1 - off, i > 1);
+            }
+
+            // The head
+            if (head) {
+                const [hx, hy] = scr[scr.length - 1];
+                const b = brush(head.alt);
+                if (p.fire) {
+                    ctx.fillStyle = `rgba(${col},0.92)`;
+                    const s = 4 + b.w * 1.1;
+                    ctx.save();
+                    ctx.translate(hx, hy);
+                    ctx.rotate(((seed % 9) - 4) * 0.03);
+                    roundRect(-s / 2, -s / 2, s, s, 1.2);
+                    ctx.fill();
+                    ctx.restore();
+                } else if (p.heli) {
+                    ctx.strokeStyle = `rgba(${col},${b.a})`;
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.arc(hx, hy, 2.4 + b.w * 0.6, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = `rgba(${col},${b.a})`;
+                    ctx.beginPath();
+                    ctx.arc(hx, hy, 1 + b.w * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (p.pts.length === 1) {
+                // A plane heard once and gone: a single dab
+                const age = (now - p.pts[0].t) / LIFE_MS;
+                const b = brush(p.pts[0].alt);
+                ctx.fillStyle = `rgba(${col},${b.a * Math.pow(1 - age, 1.6) * 0.6})`;
+                ctx.beginPath();
+                ctx.arc(scr[0][0], scr[0][1], b.w * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        if (picked && now < picked.until && planes.has(picked.hex)) label(planes.get(picked.hex), now);
+    }
+
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+    function seg(x0, y0, cx, cy, x1, y1, curved) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        if (curved) ctx.quadraticCurveTo(cx, cy, x1, y1);
+        else ctx.lineTo(x1, y1);
+        ctx.stroke();
+    }
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    // ---- What a trail is, on a tap ----------------------------------------------------------
+
+    function describe(p) {
+        const i = p.info || {};
+        const name = i.flight || i.r || p.hex.toUpperCase();
+        const what = i.desc ? titleCase(i.desc) : (i.t || 'Unknown aircraft');
+        const alt = typeof i.alt === 'number' ? `${Math.round(i.alt / 100) * 100 > 0 ? (Math.round(i.alt / 100) * 100).toLocaleString() : i.alt} ft` : '';
+        const mph = typeof i.gs === 'number' ? `${Math.round(i.gs * MI_PER_NM)} mph` : '';
+        const lines = [name, what, [alt, mph].filter(Boolean).join(' · ')];
+        if (i.r && i.flight && i.r !== i.flight) lines[0] = `${i.flight}  ${i.r}`;
+        if (p.fire) lines.push(i.squawk === '1255' ? 'firefighting (squawking 1255)' : 'firefighting aircraft');
+        if (Date.now() - p.lastSeen > LOST_MS) lines.push('gone from range');
+        return lines.filter(Boolean);
+    }
+
+    const titleCase = s => s.split(/(\s+)/).map(w => /\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('').replace(/\bBae\b/g, 'BAe');
+
+    function label(p, now) {
+        const head = headOf(p, now);
+        const last = head || p.pts[p.pts.length - 1];
+        const [x, y] = project(last.lat, last.lon);
+        const lines = describe(p);
+        ctx.font = "12px 'Lumios Typewriter', Georgia, serif";
+        const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18;
+        const h = lines.length * 16 + 10;
+        let bx = x + 14, by = y - h - 10;
+        if (bx + w > W - 8) bx = x - w - 14;
+        if (by < 8 + (window.visualViewport ? 0 : 0)) by = y + 12;
+        bx = clamp(bx, 8, W - w - 8);
+        by = clamp(by, 8, H - h - 8);
+        const fadeIn = clamp((picked.until - now) / 400, 0, 1);
+        ctx.globalAlpha = fadeIn;
+        ctx.fillStyle = 'rgba(255,253,247,0.93)';
+        roundRect(bx, by, w, h, 6);
+        ctx.fill();
+        ctx.strokeStyle = p.fire ? 'rgba(181,67,42,0.6)' : 'rgba(74,63,47,0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        lines.forEach((l, k) => {
+            ctx.fillStyle = k === 0 ? '#2c2416' : (p.fire && k === 3 ? '#b5432a' : '#6b5d4f');
+            ctx.fillText(l, bx + 9, by + 7 + k * 16);
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    inkCanvas.addEventListener('click', e => {
+        const now = Date.now();
+        let best = null, bestD = 34;
+        for (const p of planes.values()) {
+            const head = headOf(p, now) || p.pts[p.pts.length - 1];
+            const [x, y] = project(head.lat, head.lon);
+            const d = Math.hypot(x - e.clientX, y - e.clientY);
+            if (d < bestD) { best = p; bestD = d; }
+        }
+        picked = best ? { hex: best.hex, until: now + 7000 } : null;
+    });
+
+    // ---- Caption and settings ---------------------------------------------------------------
+
+    const captionEl = document.getElementById('caption');
+
+    function caption() {
+        const now = Date.now();
+        let aloft = 0, fire = 0;
+        for (const p of planes.values()) {
+            if (now - p.lastSeen > LOST_MS) continue;
+            aloft++;
+            if (p.fire) fire++;
+        }
+        const where = center().name;
+        let text;
+        if (failing && now - lastOk > POLL_MS * 2.5) text = `${where} · no word from the sky feed`;
+        else if (!lastOk) text = `${where} · listening`;
+        else text = `${aloft === 0 ? 'nothing' : aloft} aloft · ${where}`;
+        captionEl.innerHTML = '';
+        captionEl.append(text);
+        if (fire) {
+            const s = document.createElement('span');
+            s.className = 'fire';
+            s.textContent = ` · ${fire} on fire duty`;
+            captionEl.append(s);
+        }
+    }
+
+    const sheet = document.getElementById('sheet');
+    const backdrop = document.getElementById('sheet-backdrop');
+    const whereNote = document.getElementById('where-note');
+    const openSheet = () => { sheet.hidden = false; backdrop.hidden = false; showChoices(); };
+    const closeSheet = () => { sheet.hidden = true; backdrop.hidden = true; };
+    captionEl.addEventListener('click', openSheet);
+    backdrop.addEventListener('click', closeSheet);
+    document.getElementById('close').addEventListener('click', closeSheet);
+
+    function showChoices() {
+        for (const b of document.querySelectorAll('#where button')) b.setAttribute('aria-pressed', b.dataset.where === settings.where);
+        for (const b of document.querySelectorAll('#range button')) b.setAttribute('aria-pressed', +b.dataset.range === settings.rangeMi);
+        document.getElementById('screen-on').setAttribute('aria-pressed', settings.screenOn);
+    }
+
+    function moved() {
+        planes = new Map();
+        picked = null;
+        lastOk = 0;
+        resize();
+        caption();
+        poll();
+    }
+
+    document.getElementById('where').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.where === 'valley') {
+            settings.where = 'valley';
+            whereNote.hidden = true;
+            saveSettings();
+            showChoices();
+            moved();
+            return;
+        }
+        whereNote.hidden = false;
+        whereNote.textContent = 'Finding you…';
+        if (!navigator.geolocation) { whereNote.textContent = "This browser can't share where you are."; return; }
+        navigator.geolocation.getCurrentPosition(pos => {
+            settings.where = 'here';
+            settings.here = { lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) };
+            saveSettings();
+            whereNote.textContent = 'Centered on you. It stays here until you change it.';
+            showChoices();
+            moved();
+        }, () => {
+            whereNote.textContent = 'Location is off for this page. You can turn it on in your browser settings.';
+        }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    });
+
+    document.getElementById('range').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        settings.rangeMi = +b.dataset.range;
+        saveSettings();
+        showChoices();
+        resize();
+        poll();
+    });
+
+    // ---- Keep the screen on ----------------------------------------------------------------
+
+    let wakeLock = null;
+    async function wake() {
+        if (!settings.screenOn || !('wakeLock' in navigator) || document.hidden) return;
+        try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed now */ }
+    }
+    document.getElementById('screen-on').addEventListener('click', () => {
+        settings.screenOn = !settings.screenOn;
+        saveSettings();
+        showChoices();
+        if (settings.screenOn) wake();
+        else if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    });
+
+    // ---- Run -------------------------------------------------------------------------------
+
+    let pollTimer = null;
+    function start() {
+        if (pollTimer) return;
+        poll();
+        pollTimer = setInterval(poll, POLL_MS);
+        wake();
+    }
+    function stop() {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        store();
+    }
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    window.addEventListener('pagehide', store);
+    window.addEventListener('resize', resize);
+    setInterval(() => { prune(); store(); caption(); }, 30000);
+
+    // About 20 frames a second is plenty for planes this slow, and easy on the battery
+    let lastFrame = 0;
+    function frame(t) {
+        if (t - lastFrame > 48) { draw(); lastFrame = t; }
+        requestAnimationFrame(frame);
+    }
+
+    restore();
+    resize();
+    caption();
+    document.fonts && document.fonts.ready.then(drawPaper);
+    start();
+    requestAnimationFrame(frame);
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    </script>
+</body>
+</html>

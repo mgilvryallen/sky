@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#f7f3e9"/>
+  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#4a3f2f" stroke-width="1.6"/>
+  <rect x="7.5" y="7.5" width="49" height="49" rx="8" fill="none" stroke="#8b7759" stroke-width="0.9"/>
+  <g fill="#3d5a42"><circle cx="12.6" cy="12.6" r="1.4"/><circle cx="51.4" cy="12.6" r="1.4"/><circle cx="12.6" cy="51.4" r="1.4"/><circle cx="51.4" cy="51.4" r="1.4"/></g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M14 44 Q24 30 34 31 T50 18" stroke="#2c2416" stroke-opacity="0.22" stroke-width="5.5"/>
+    <path d="M14 44 Q24 30 34 31 T50 18" stroke="#2c2416" stroke-opacity="0.78" stroke-width="2.6"/>
+    <path d="M14 27 Q27 20 40 21" stroke="#2c2416" stroke-opacity="0.45" stroke-width="1"/>
+    <path d="M22 52 Q28 42 40 42" stroke="#a0522d" stroke-opacity="0.85" stroke-width="2.2"/>
+  </g>
+  <circle cx="50" cy="18" r="2.4" fill="#2c2416"/>
+  <circle cx="40" cy="21" r="1.2" fill="#2c2416" fill-opacity="0.6"/>
+  <rect x="38.5" y="39.5" width="5" height="5" rx="0.8" fill="#a0522d" transform="rotate(-6 41 42)"/>
+</svg>
