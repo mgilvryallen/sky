@@ -1,6 +1,6 @@
 # Sky
 
-The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails on paper, with the satellites passing overhead.
+The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails over a faint map, with the satellites passing overhead.
 
 **Use it:** https://mgilvryallen.github.io/sky/
 
@@ -9,7 +9,8 @@ The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trai
 - **Helicopters** have an open ring at the head of the stroke.
 - **Tap anywhere on a trail** to see the flight, the aircraft, how high and how fast, and, where the public databases know, who owns it, the airline and where it's flying from and to. A route is only shown if it passes where the plane actually is.
 - **Follow** a plane from its box and the map keeps it in the middle.
-- **Drag to look around, pinch to zoom** (or use a mouse wheel). The round button brings you back home.
+- **A faint map underneath:** coastlines, country and state borders, lakes and rivers, with a small distance bar in the corner, so you can tell where you are and how far you're seeing as you zoom.
+- **Drag to look around, pinch to zoom** (or use a mouse wheel), from a couple of miles across to several hundred. The round button brings you back home.
 - **Satellites:** the brighter ones (the space stations, Hubble, old rocket stages) drawn in blue dots as a sky chart around home: the middle is straight overhead and the ring is the horizon. A small star means it's in sunlight while it's dark where you are, so you might see it. Tap one for its height and where to look. They can be turned off.
 - **Where:** the Rogue Valley (centered on Talent), wherever you are, or any place you search for.
 - **How far:** close (15 miles), the valley (40) or wide (90).
@@ -31,6 +32,8 @@ Planes broadcast their own position (ADS-B). Volunteers' receivers pick it up an
 Neither feed lets a web page on another site read it directly, so the page goes through a small pass-through that adds the header browsers need: `netlify/functions/feed.mjs` (or the same thing for Cloudflare in `cloudflare-worker.js`). Its address goes in `NETLIFY` near the top of the script in `index.html`. Served from Netlify itself, the page finds it on its own.
 
 The same Netlify site has two more small functions: `sats.mjs` passes on [CelesTrak](https://celestrak.org)'s list of satellite orbits (kept for six hours, so CelesTrak is asked a few times a day), and `plane.mjs` looks up a plane's owner on [adsbdb.com](https://www.adsbdb.com) and its route on adsb.lol. The satellites' positions are worked out in the page with [satellite.js](https://github.com/shashwatak/satellite-js) (MIT license, in `satellite.min.js`). Place search uses [Open-Meteo](https://open-meteo.com)'s free list of places.
+
+The map is [Natural Earth](https://www.naturalearthdata.com)'s 1:10m coastlines, borders, lakes and rivers (public domain), cut into 10-degree tiles in `map/` so a phone only loads the part of the world it's looking at. `map/index.json` lists the tiles; the open ocean has none.
 
 ## Make your own copy
 

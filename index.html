@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Sky</title>
-    <meta name="description" content="The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails on paper from their public transponder signals, with the satellites passing overhead. Firefighting aircraft show in red. Tap a trail to see what it is.">
+    <meta name="description" content="The planes over the Rogue Valley, or anywhere you choose, drawn as slow ink trails over a faint map from their public transponder signals, with the satellites passing overhead. Firefighting aircraft show in red. Tap a trail to see what it is.">
     <meta name="theme-color" content="#f7f3e9">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -82,6 +82,27 @@
         }
 
         #caption .fire { color: var(--vermilion); }
+
+        #scale {
+            position: fixed;
+            left: calc(20px + env(safe-area-inset-left));
+            bottom: calc(54px + env(safe-area-inset-bottom));
+            height: 5px;
+            border: 1px solid rgba(107, 93, 79, 0.45);
+            border-top: none;
+            pointer-events: none;
+        }
+
+        #scale span {
+            position: absolute;
+            left: 100%;
+            bottom: -5px;
+            margin-left: 7px;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+            color: var(--muted);
+            white-space: nowrap;
+        }
 
         #home {
             position: fixed;
@@ -248,6 +269,7 @@
     <canvas id="paper" aria-hidden="true"></canvas>
     <canvas id="ink" aria-label="Planes overhead, drawn as ink trails"></canvas>
     <button id="caption" aria-label="Settings and key">&nbsp;</button>
+    <div id="scale" aria-hidden="true"><span></span></div>
     <button id="home" aria-label="Back to the middle" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><path d="M10 1.5v4M10 14.5v4M1.5 10h4M14.5 10h4" stroke="currentColor" stroke-width="1.3"/></svg></button>
     <div id="card" hidden></div>
 
@@ -296,7 +318,7 @@
         <h2>Screen</h2>
         <button id="screen-on" class="toggle" aria-pressed="false">Keep the screen on</button>
 
-        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds. Satellite orbits come from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, and places from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+        <p class="small">Positions come from the planes' own transponders, picked up by volunteers' receivers and shared free by <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> as a backup. Some planes, mostly military and small private ones, don't broadcast, and the map can lag a few seconds. Satellite orbits come from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, places from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, and the coasts, borders, lakes and rivers from <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>.</p>
         <p class="small">Made by <a href="https://mgilvryallen.com" target="_blank" rel="noopener">M'Gilvry Allen</a>.</p>
 
         <button id="close">Close</button>
@@ -651,6 +673,119 @@
         c.fillRect(0, 0, W, H);
     }
 
+    // The land under the sky: coasts, borders, lakes and rivers from Natural Earth's 10m maps,
+    // cut into 10-degree tiles (map/), fetched only for the part of the world on screen
+    const MAP_CELL = 10;
+    const mapTiles = new Map();       // tile name -> decoded lines, or null while it loads
+    let mapIndex = null;              // which tiles exist (the open ocean has none)
+    fetch('map/index.json').then(r => r.json()).then(keys => { mapIndex = new Set(keys); paperDirty = true; }).catch(() => {});
+
+    function decodeTile(t) {
+        const out = {};
+        for (const [layer, lines] of Object.entries(t)) {
+            out[layer] = lines.map(flat => {
+                const pts = new Float32Array(flat.length);
+                let x = 0, y = 0, w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+                for (let i = 0; i < flat.length; i += 2) {
+                    x += flat[i];
+                    y += flat[i + 1];
+                    const lon = x / 1000, lat = y / 1000;
+                    pts[i] = lon;
+                    pts[i + 1] = lat;
+                    if (lon < w) w = lon;
+                    if (lon > e) e = lon;
+                    if (lat < s) s = lat;
+                    if (lat > n) n = lat;
+                }
+                return { pts, box: [w, s, e, n] };
+            });
+        }
+        return out;
+    }
+
+    function landTiles(b) {
+        const out = [];
+        if (!mapIndex) return out;
+        for (let la = Math.floor(b.s / MAP_CELL) * MAP_CELL; la <= b.n; la += MAP_CELL) {
+            for (let lo = Math.floor(b.w / MAP_CELL) * MAP_CELL; lo <= b.e; lo += MAP_CELL) {
+                const k = `${la}_${lo}`;
+                if (!mapIndex.has(k)) continue;
+                const t = mapTiles.get(k);
+                if (t) out.push(t);
+                else if (t === undefined) {
+                    mapTiles.set(k, null);
+                    fetch(`map/${k}.json`)
+                        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+                        .then(j => { mapTiles.set(k, decodeTile(j)); paperDirty = true; })
+                        .catch(() => setTimeout(() => mapTiles.delete(k), 30000));
+                }
+            }
+        }
+        return out;
+    }
+
+    // Water in a grey-blue wash, the lines people drew in the paper's brown
+    const LAND = [
+        ['l', { fill: 'rgba(110,134,158,0.09)', stroke: 'rgba(96,116,138,0.30)', w: 0.7 }],
+        ['q', { stroke: 'rgba(96,116,138,0.24)', w: 0.6, maxMi: 150 }],
+        ['r', { stroke: 'rgba(96,116,138,0.32)', w: 0.8 }],
+        ['s', { stroke: 'rgba(139,119,89,0.26)', w: 0.7, dash: [2, 4] }],
+        ['b', { stroke: 'rgba(139,119,89,0.34)', w: 0.9, dash: [7, 3, 1.5, 3] }],
+        ['c', { stroke: 'rgba(139,119,89,0.42)', w: 0.9 }],
+    ];
+
+    function drawLand(c, shownMi) {
+        const nw = unproject(0, 0), se = unproject(W, H);
+        const b = { w: nw.lon, e: se.lon, n: nw.lat, s: se.lat };
+        const tiles = landTiles(b);
+        if (!tiles.length) return;
+        const v = viewCenter(), k = scale();
+        const kx = Math.cos(v.lat * D2R) * 60 * MI_PER_NM * k, ky = 60 * MI_PER_NM * k;
+        const ox = W / 2 - v.lon * kx, oy = H / 2 + v.lat * ky;
+        c.lineJoin = 'round';
+        c.lineCap = 'round';
+        for (const [layer, st] of LAND) {
+            if (st.maxMi && shownMi > st.maxMi) continue;
+            c.beginPath();
+            for (const t of tiles) {
+                for (const ln of t[layer] || []) {
+                    const [w, s, e, n] = ln.box;
+                    if (e < b.w || w > b.e || n < b.s || s > b.n) continue;
+                    const p = ln.pts, last = p.length - 2;
+                    let px = ox + p[0] * kx, py = oy - p[1] * ky;
+                    c.moveTo(px, py);
+                    for (let i = 2; i <= last; i += 2) {
+                        const x = ox + p[i] * kx, y = oy - p[i + 1] * ky;
+                        // Skip points too close to the last to show, but always keep the end
+                        if (i < last && Math.abs(x - px) + Math.abs(y - py) < 0.8) continue;
+                        c.lineTo(x, y);
+                        px = x;
+                        py = y;
+                    }
+                    if (st.fill) c.closePath();
+                }
+            }
+            if (st.fill) {
+                c.fillStyle = st.fill;
+                c.fill();
+            }
+            c.setLineDash(st.dash || []);
+            c.strokeStyle = st.stroke;
+            c.lineWidth = st.w;
+            c.stroke();
+        }
+        c.setLineDash([]);
+    }
+
+    // A short bar in the corner for how far a stretch of the map is
+    const scaleBar = document.getElementById('scale');
+    function placeScale() {
+        const k = scale();
+        const mi = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].filter(n => n * k <= 110).pop() || 0.5;
+        scaleBar.style.width = Math.round(mi * k) + 'px';
+        scaleBar.firstElementChild.textContent = mi === 0.5 ? 'half a mile' : mi === 1 ? '1 mile' : `${mi} miles`;
+    }
+
     // The sheet, then the range ring and the places, which move with the view
     function drawPaper() {
         paperDirty = false;
@@ -658,6 +793,11 @@
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.drawImage(grain, 0, 0);
         c.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        // How many miles the screen shows, to thin out the small places when zoomed out
+        const shownMi = Math.min(W, H) / 2 / scale() / 0.92;
+        drawLand(c, shownMi);
+        placeScale();
 
         // The edge of the range around home, as a faint ring, and north
         const home = center();
@@ -676,8 +816,6 @@
         c.textBaseline = 'bottom';
         c.fillText('N', hx, hy - R - 4);
 
-        // How many miles the screen shows, to thin out the small places when zoomed out
-        const shownMi = Math.min(W, H) / 2 / scale() / 0.92;
         const taken = [];
         const fits = box => !taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
 
@@ -1234,8 +1372,9 @@
     const pointers = new Map();       // id -> { x, y }
     let gesture = null;               // { moved, startX, startY, pinchDist, pinchZoom }
 
-    function minZoom() { return 0.35 * 15 / settings.rangeMi; }
-    function maxZoom() { return 6 * settings.rangeMi / 15; }
+    // From about 2 miles across to about 800, whatever the range
+    function minZoom() { return settings.rangeMi / 400; }
+    function maxZoom() { return settings.rangeMi / 1.2; }
 
     // Move so that the point under (x, y) stays under it after the change in zoom
     function zoomAt(x, y, newZoom) {
