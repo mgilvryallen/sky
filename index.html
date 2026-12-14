@@ -284,6 +284,7 @@
     const LOST_MS = 90 * 1000;        // a plane not heard from in this long has left
 
     let feedIndex = 0;
+    const errors = {};
     let lastOk = 0;
     let failing = false;
     let planes = new Map();           // hex -> { hex, pts: [{lat, lon, t, alt}], info, lastSeen, fire, heli }
@@ -311,6 +312,7 @@
                 return;
             } catch (err) {
                 // try the next feed
+                errors[feed.name] = String(err && (err.message || err));
             }
         }
         failing = true;
@@ -731,6 +733,7 @@
         if (failing && now - lastOk > POLL_MS * 2.5) text = `${where} · no word from the sky feed`;
         else if (!lastOk) text = `${where} · listening`;
         else text = `${aloft === 0 ? 'nothing' : aloft} aloft · ${where}`;
+        if (location.hash.includes('debug')) text += ' · ' + JSON.stringify(errors);
         captionEl.innerHTML = '';
         captionEl.append(text);
         if (fire) {
