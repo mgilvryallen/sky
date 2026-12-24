@@ -1,0 +1,33 @@
+// Quick check with Node (no network needed): node worker/test.mjs
+import worker from './index.js';
+const call = (path, env = {}, init) => worker.fetch(new Request('https://sky-api.example' + path, init), env, { waitUntil() {} });
+const realFetch = globalThis.fetch;
+let asked = [];
+globalThis.fetch = async (u, init) => {
+    asked.push(String(u));
+    if (String(u).includes('adsb.fi')) return new Response('{"ac":[{"hex":"abc123"}],"now":1}', { status: 200 });
+    if (String(u).includes('celestrak')) return new Response('ISS\n1 25544U 98067A\n2 25544', { status: 200 });
+    if (String(u).includes('native-land')) return new Response(JSON.stringify([{ properties: { Name: 'Takelma', Slug: 'takelma', color: '#aabbcc' } }]), { status: 200 });
+    if (String(u).includes('adsbdb.com/v0/aircraft')) return new Response(JSON.stringify({ response: { aircraft: { registered_owner: 'X', type: 'B738' } } }));
+    return new Response('nope', { status: 500 });
+};
+let fails = 0;
+const check = (name, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) fails++; };
+let r = await call('/feed?lat=42.2&lon=-122.8&nm=40'); check('feed passes through', r.status === 200 && (await r.json()).ac.length === 1 && r.headers.get('access-control-allow-origin') === '*');
+check('feed asks adsb.fi with 3 decimals', asked[0] === 'https://opendata.adsb.fi/api/v2/lat/42.200/lon/-122.800/dist/40');
+r = await call('/feed?lat=999&lon=0&nm=40'); check('feed refuses bad input', r.status === 400);
+r = await call('/plane?hex=abc123'); const pj = await r.json(); check('plane owner', r.status === 200 && pj.aircraft.owner === 'X' && pj.route === null);
+r = await call('/plane?hex=zz'); check('plane refuses bad hex', r.status === 400);
+r = await call('/sats'); check('sats passes list', r.status === 200 && (await r.text()).startsWith('ISS'));
+r = await call('/territories?lat=42.2&lon=-122.8'); check('territories without key says so', r.status === 503);
+asked = [];
+r = await call('/territories?lat=42.2&lon=-122.8', { NATIVE_LAND_KEY: 'k' }, { headers: { origin: 'https://mgilvryallen.github.io' } });
+const tj = await r.json();
+check('territories with key', r.status === 200 && tj.territories[0].name === 'Takelma' && tj.territories[0].url === 'https://native-land.ca/maps/territories/takelma/');
+check('territories cors echoes allowed origin', r.headers.get('access-control-allow-origin') === 'https://mgilvryallen.github.io');
+check('key not in response', !JSON.stringify(tj).includes('key='));
+r = await call('/feed', {}, { method: 'POST' }); check('POST refused', r.status === 405);
+r = await call('/nothing'); check('unknown path 404', r.status === 404);
+globalThis.fetch = realFetch;
+console.log(fails ? fails + ' failed' : 'all passed');
+process.exit(fails ? 1 : 0);
