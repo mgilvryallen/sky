@@ -1,4 +1,0 @@
-# Netlify serves the page too, and runs the feed pass-through in netlify/functions
-[build]
-  publish = "."
-  functions = "netlify/functions"

@@ -402,15 +402,13 @@
 
     // ---- Aircraft data -------------------------------------------------------------------
     // Free feeds with no key, in the readsb format. They don't let a page on another site read
-    // them directly, so the page asks a small pass-through (netlify/functions/feed.mjs) that adds
-    // the header browsers need. Served from Netlify, the page uses its own; on GitHub Pages it
-    // uses NETLIFY. The direct addresses are last, in case a feed opens up to browsers.
+    // them directly, so the page asks a small pass-through on api.mgilvryallen.com (a Cloudflare
+    // Worker, in the mgilvryallen-site repo's api folder) that adds the header browsers need.
+    // The direct addresses are last, in case a feed opens up to browsers.
 
-    const NETLIFY = 'https://glistening-kashata-90181e.netlify.app';
-    const ON_NETLIFY = location.hostname.endsWith('netlify.app');
-    const PASS = ON_NETLIFY ? '' : NETLIFY;      // where the pass-throughs live
+    const PASS = 'https://api.mgilvryallen.com/sky';   // where the pass-throughs live
     const FEEDS = [
-        (ON_NETLIFY || NETLIFY) && { name: 'pass-through', url: (lat, lon, nm) => `${PASS}/feed?lat=${lat}&lon=${lon}&nm=${nm}` },
+        { name: 'pass-through', url: (lat, lon, nm) => `${PASS}/feed?lat=${lat}&lon=${lon}&nm=${nm}` },
         { name: 'adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` },
         { name: 'adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` }
     ].filter(Boolean);
@@ -544,7 +542,7 @@
     }
 
     // ---- More about a plane, when it's tapped ----------------------------------------------
-    // Owner from public aircraft registers and the flight's route, through netlify/functions/plane.mjs
+    // Owner from public aircraft registers and the flight's route, through the api's /sky/plane
 
     const details = new Map();        // hex -> { state: 'loading' | 'done', aircraft, route }
 
@@ -909,7 +907,7 @@
     const SAT_STEP_S = 15;            // a dot every 15 seconds
     const SAT_TRAIL = 16;             // four minutes of dots
     const SATS_FROM = [
-        (ON_NETLIFY || NETLIFY) && `${PASS}/sats`,
+        `${PASS}/sats`,
         'https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle'
     ].filter(Boolean);
     const HAS_SGP4 = typeof satellite !== 'undefined';
